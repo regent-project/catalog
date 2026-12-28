@@ -1,0 +1,133 @@
+# Kernel: network hardening, running values and next boots (same values as ANSSI-BP-028).
+# Hosts with asymmetric routing (several uplinks, some VPNs) need rp_filter = 2: override both.
+Attributes:
+  - Name: ops-sysctl-net.ipv4.conf.all.rp_filter
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/rp_filter ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/rp_filter)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.rp_filter = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.rp_filter'
+        value: '1'
+  - Name: ops-sysctl-net.ipv4.conf.default.rp_filter
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/rp_filter ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/rp_filter)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.rp_filter = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.rp_filter'
+        value: '1'
+  - Name: ops-sysctl-net.ipv4.conf.all.accept_redirects
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.accept_redirects'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.conf.default.accept_redirects
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.accept_redirects'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.conf.all.send_redirects
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/send_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/send_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.send_redirects = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.send_redirects'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.conf.default.send_redirects
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/send_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/send_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.send_redirects = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.send_redirects'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.conf.all.accept_source_route
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.accept_source_route'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.conf.default.accept_source_route
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.accept_source_route'
+        value: '0'
+  - Name: ops-sysctl-net.ipv4.tcp_syncookies
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/tcp_syncookies ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/tcp_syncookies)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.tcp_syncookies = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.tcp_syncookies'
+        value: '1'
+  - Name: ops-sysctl-net.ipv4.icmp_ignore_bogus_error_responses
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/icmp_ignore_bogus_error_responses ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/icmp_ignore_bogus_error_responses)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.icmp_ignore_bogus_error_responses = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'net.ipv4.icmp_ignore_bogus_error_responses'
+        value: '1'

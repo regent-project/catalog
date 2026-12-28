@@ -1,0 +1,14 @@
+Name: containers-docker-settings
+Description: Merge settings into /etc/docker/daemon.json and make Docker take them
+Guide: |
+  A restart stops the containers, unless live-restore is on. Settings Docker refuses are put back.
+From: Host
+Inputs:
+  settings: { Type: String }
+  how: { Type: String, Default: restart }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/docker-settings.sh
+      Args: ['{{ inputs.settings }}', '{{ inputs.how }}']

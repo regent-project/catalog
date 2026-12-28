@@ -1,0 +1,9 @@
+Name: obs-alloy-directory
+Description: Make Alloy read every file of /etc/alloy
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/alloy-directory.sh
+      Include: [scripts/set-key.sh]

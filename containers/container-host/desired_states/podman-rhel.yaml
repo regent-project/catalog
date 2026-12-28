@@ -1,0 +1,12 @@
+# Podman, and root's containers with a restart policy started at boot (RHEL, CentOS Stream, Rocky, Alma, Fedora).
+Attributes:
+  - Name: containers-podman-package
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: podman
+      State: Present
+  - Name: containers-podman-restart
+    Become: !Sudo
+    Detail: !Service
+      Name: podman-restart.service
+      Enabled: true

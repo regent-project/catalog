@@ -1,0 +1,25 @@
+# Grafana Alloy, reading every *.alloy file of /etc/alloy: the base the states `alloy-*` add their file to.
+# Alone, it collects nothing. Alloy's own page listens on 127.0.0.1:12345.
+Attributes:
+  - Name: obs-alloy
+    Become: !Sudo
+    Detail: !Alloy
+      State: Present
+      Config: |
+        logging {
+          level = "warn"
+        }
+  - Name: obs-alloy-directory
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        grep -qsxF 'CONFIG_FILE="/etc/alloy"' /etc/default/alloy /etc/sysconfig/alloy
+    Remediate: !Runbook
+      Name: obs-alloy-directory
+  - Name: obs-alloy-service
+    Become: !Sudo
+    Detail: !Service
+      Name: alloy
+      State: Started
+      Enabled: true
+      RestartOn: [obs-alloy-directory]

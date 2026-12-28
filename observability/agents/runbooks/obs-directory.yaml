@@ -1,0 +1,12 @@
+Name: obs-directory
+Description: Create a directory
+From: Host
+Inputs:
+  path: { Type: String }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: |
+        umask 022
+        mkdir -p "$REGENT_INPUT_PATH"

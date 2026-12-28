@@ -1,0 +1,36 @@
+# Fluent Bit: the systemd journal to Loki. Debian, Ubuntu, RHEL family (not Fedora), Amazon Linux.
+# Variables: loki_host (required), loki_port (default 3100), loki_tls (on or off, default on).
+# Alternative: fluent-bit-elasticsearch.
+Attributes:
+  - Name: obs-fluent-bit
+    Become: !Sudo
+    Detail: !FluentBit
+      State: Present
+      Config:
+        Format: Yaml
+        Content: |
+          service:
+            flush: 5
+            log_level: warn
+          pipeline:
+            inputs:
+              - name: systemd
+                tag: journal.*
+                db: /var/log/fluent-bit-journal.db
+                read_from_tail: on
+                lowercase: on
+                strip_underscores: on
+            outputs:
+              - name: loki
+                match: '*'
+                host: "{{ loki_host }}"
+                port: {{ loki_port | default(value='3100') }}
+                tls: {{ loki_tls | default(value='on') }}
+                labels: job=journal
+                label_keys: $hostname, $systemd_unit
+  - Name: obs-fluent-bit-service
+    Become: !Sudo
+    Detail: !Service
+      Name: fluent-bit
+      State: Started
+      Enabled: true

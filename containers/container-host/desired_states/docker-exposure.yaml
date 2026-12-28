@@ -1,0 +1,23 @@
+# Docker: nobody gets root by the way (checked only: what to do is a person's decision).
+# Members of the group docker are root in practice; so is anyone who reaches a TCP socket without TLS client certificates.
+# Variable: docker_group_members (default none), the accepted names separated by spaces.
+Attributes:
+  - Name: containers-docker-group
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        status=0
+        accepted=" {{ docker_group_members | default(value='') }} "
+        for name in $(getent group docker | cut -d: -f4 | tr ',' ' '); do
+          case $accepted in *" $name "*) ;; *) echo "$name is in the group docker"; status=1 ;; esac
+        done
+        exit "$status"
+  - Name: containers-docker-tcp-socket
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        pid=$(pidof -s dockerd) || { echo 'Docker is not running'; exit 0; }
+        settings=$(tr '\0' ' ' <"/proc/$pid/cmdline"; cat /etc/docker/daemon.json 2>/dev/null)
+        case $settings in
+          *tcp://*) printf '%s\n' "$settings" | grep -Eq '(--tlsverify |--tlsverify=true|"tlsverify": *true)' || { echo 'TCP socket without TLS client certificates'; exit 1; } ;;
+        esac

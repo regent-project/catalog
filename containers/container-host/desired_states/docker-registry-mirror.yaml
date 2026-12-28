@@ -1,0 +1,23 @@
+# Docker: images of Docker Hub are pulled through a mirror (its rate limits, hosts without Internet).
+# Variable: docker_registry_mirror (required), e.g. https://mirror.example.com
+# Stack it on one of the Docker states. Only these keys of /etc/docker/daemon.json are managed (needs python3).
+Attributes:
+  - Name: containers-docker-registry-mirror
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        python3 - '{ "registry-mirrors": ["{{ docker_registry_mirror }}"] }' <<'EOF'
+        import json, sys
+        try:
+            current = json.load(open("/etc/docker/daemon.json"))
+        except (FileNotFoundError, ValueError) as error:
+            sys.exit("daemon.json: %s" % error)
+        wrong = [key for key, value in json.loads(sys.argv[1]).items() if current.get(key) != value]
+        if wrong:
+            sys.exit("daemon.json: missing or different: " + ", ".join(wrong))
+        EOF
+    Remediate: !Runbook
+      Name: containers-docker-settings
+      Inputs:
+        settings: '{ "registry-mirrors": ["{{ docker_registry_mirror }}"] }'
+        how: 'reload'

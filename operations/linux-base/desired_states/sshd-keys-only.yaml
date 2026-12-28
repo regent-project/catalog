@@ -1,0 +1,39 @@
+# SSH: keys only, no password.
+# Before applying it, every person and tool (Regent included) must log in with a key.
+Attributes:
+  - Name: ops-sshd-password-authentication
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'passwordauthentication no' || { printf '%s\n' "$settings" | grep -i '^passwordauthentication '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'PasswordAuthentication'
+        value: 'no'
+  - Name: ops-sshd-keyboard-interactive
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'kbdinteractiveauthentication no' || { printf '%s\n' "$settings" | grep -i '^kbdinteractiveauthentication '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'KbdInteractiveAuthentication'
+        value: 'no'
+  - Name: ops-sshd-permit-empty-passwords
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'permitemptypasswords no' || { printf '%s\n' "$settings" | grep -i '^permitemptypasswords '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'PermitEmptyPasswords'
+        value: 'no'

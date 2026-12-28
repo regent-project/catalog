@@ -1,0 +1,13 @@
+# Docker Engine from the distribution (Amazon Linux, for which Docker has no repository).
+Attributes:
+  - Name: containers-docker-package
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: docker
+      State: Present
+  - Name: containers-docker-service
+    Become: !Sudo
+    Detail: !Service
+      Name: docker
+      State: Started
+      Enabled: true

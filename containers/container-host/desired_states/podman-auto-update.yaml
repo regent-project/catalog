@@ -1,0 +1,9 @@
+# Podman: every day, pulls newer images of the containers labelled io.containers.autoupdate=registry
+# and restarts them (rolled back when the new one does not start). Stack it on a `podman-*` state.
+Attributes:
+  - Name: containers-podman-auto-update
+    Become: !Sudo
+    Detail: !Service
+      Name: podman-auto-update.timer
+      State: Started
+      Enabled: true

@@ -1,4 +1,4 @@
-# OPS baseline: automatic security updates with unattended-upgrades (Debian, Ubuntu).
+# Automatic security updates with unattended-upgrades (Debian, Ubuntu).
 Attributes:
   - Name: ops-updates-package
     Become: !Sudo

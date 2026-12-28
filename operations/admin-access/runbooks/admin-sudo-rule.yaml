@@ -1,0 +1,11 @@
+Name: admin-sudo-rule
+Description: Write the sudo rule of the administrators, once visudo accepts it
+From: Host
+Inputs:
+  rule: { Type: String }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/sudo-rule.sh
+      Args: ['{{ inputs.rule }}']

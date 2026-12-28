@@ -1,0 +1,16 @@
+# Prometheus node_exporter, from its GitHub release: host metrics on port 9100, for Prometheus to scrape.
+# The metrics are readable by anyone who reaches that port. For another version or address (ListenAddress), override
+# obs-node-exporter.
+Attributes:
+  - Name: obs-node-exporter
+    Become: !Sudo
+    Detail: !NodeExporter
+      State: Present
+      Version: '1.13.1'
+      EnabledCollectors: [systemd]
+  - Name: obs-node-exporter-service
+    Become: !Sudo
+    Detail: !Service
+      Name: node_exporter
+      State: Started
+      Enabled: true

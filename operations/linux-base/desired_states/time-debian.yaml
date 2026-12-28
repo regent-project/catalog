@@ -1,4 +1,4 @@
-# OPS baseline: time synchronisation with chrony (Debian, Ubuntu).
+# Time synchronisation with chrony (Debian, Ubuntu).
 Attributes:
   - Name: ops-time-chrony-package
     Become: !Sudo

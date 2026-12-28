@@ -1,0 +1,49 @@
+# Alloy: the systemd journal to Loki, labelled by host, unit and level.
+# Stack it on `alloy`. Variable: loki_push_url (required), e.g. https://loki.example.com/loki/api/v1/push
+Attributes:
+  - Name: obs-alloy-journal
+    Become: !Sudo
+    Detail: !Template
+      Template: !InLine |
+        loki.relabel "journal" {
+          forward_to = []
+
+          rule {
+            source_labels = ["__journal__systemd_unit"]
+            target_label  = "unit"
+          }
+
+          rule {
+            source_labels = ["__journal_priority_keyword"]
+            target_label  = "level"
+          }
+        }
+
+        loki.source.journal "journal" {
+          forward_to    = [loki.write.journal.receiver]
+          relabel_rules = loki.relabel.journal.rules
+          labels        = { job = "journal", host = constants.hostname }
+        }
+
+        loki.write "journal" {
+          endpoint {
+            url = "{{ url }}"
+          }
+        }
+      Destination: /etc/alloy/regent-journal.alloy
+      Context:
+        url: "{{ loki_push_url }}"
+  - Name: obs-alloy-journal-loaded
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        metrics=$(curl -fsS http://127.0.0.1:12345/metrics) || exit 1
+        printf '%s\n' "$metrics" | awk -v written="$(stat -c %Y /etc/alloy/regent-journal.alloy)" '
+          /^alloy_config_last_load_successful/ { loaded = $NF }
+          /^alloy_config_last_load_success_timestamp_seconds/ { at = $NF }
+          END { exit !(loaded == 1 && at + 1 > written + 0) }
+        ' || { echo 'Alloy has not loaded this file: see journalctl -u alloy'; exit 1; }
+        health=$(curl -sS -w '%{http_code}' http://127.0.0.1:12345/-/healthy)
+        case $health in *200) ;; *) echo "$health"; exit 1 ;; esac
+    Remediate: !Runbook
+      Name: obs-alloy-reload

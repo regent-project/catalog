@@ -1,0 +1,37 @@
+# Administrators: one account per person, in the administrators' group, with exactly the SSH keys listed.
+# Variables:
+#   admins (required): `name key-type key comment`, separated by `;`. Repeat the name for a second key.
+#     alice ssh-ed25519 AAAAC3... alice@laptop; bob ssh-ed25519 AAAAC3... bob@desk
+#   admin_group (default admins): created when missing.
+# Keys not listed are removed. No password is set. A person taken off the list keeps the account: see `departed`.
+# Regent never changes the keys of the account it logs in with. No single quote in the variables.
+Attributes:
+  - Name: admin-group
+    Become: !Sudo
+    Detail: !Group
+      Name: "{{ admin_group | default(value='admins') }}"
+      State: !Present {}
+  - Name: admin-accounts
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        status=0
+        wrong() { echo "$1"; status=1; }
+        today=$(( $(date +%s) / 86400 ))
+        entries=$(printf '%s\n' '{{ admins }}' | tr ';' '\n' | sed 's/^ *//; s/ *$//; /^$/d')
+        [ -n "$entries" ] || wrong 'the variable admins is empty'
+        for name in $(printf '%s\n' "$entries" | cut -d' ' -f1 | sort -u); do
+          account=$(getent passwd "$name") || { wrong "$name: no account"; continue; }
+          id -nG "$name" | tr ' ' '\n' | grep -qxF '{{ admin_group | default(value='admins') }}' || wrong "$name: not in the group"
+          expires=$(getent shadow "$name" | cut -d: -f8)
+          [ -z "$expires" ] || [ "$expires" -gt "$today" ] || wrong "$name: account expired"
+          expected=$(printf '%s\n' "$entries" | sed -n "s/^$name  *//p" | sort -u)
+          found=$(sort -u "$(printf '%s\n' "$account" | cut -d: -f6)/.ssh/authorized_keys" 2>/dev/null)
+          [ "$found" = "$expected" ] || wrong "$name: other SSH keys than the ones listed"
+        done
+        exit "$status"
+    Remediate: !Runbook
+      Name: admin-accounts
+      Inputs:
+        admins: '{{ admins }}'
+        group: '{{ admin_group | default(value=''admins'') }}'

@@ -1,0 +1,38 @@
+# Docker: every week, removes the images no container uses and the build cache, when older than 7 days.
+# An image built on the host and never pushed is lost if no container uses it. Containers and volumes are kept.
+Attributes:
+  - Name: containers-docker-prune-service
+    Become: !Sudo
+    Detail: !Template
+      Template: !InLine |
+        [Unit]
+        Description=Remove unused Docker images and build cache
+        Requires=docker.service
+        After=docker.service
+
+        [Service]
+        Type=oneshot
+        ExecStart=docker image prune --all --force --filter until=168h
+        ExecStart=docker builder prune --force --filter until=168h
+      Destination: /etc/systemd/system/regent-docker-prune.service
+  - Name: containers-docker-prune-schedule
+    Become: !Sudo
+    Detail: !Template
+      Template: !InLine |
+        [Unit]
+        Description=Remove unused Docker images and build cache every week
+
+        [Timer]
+        OnCalendar=weekly
+        RandomizedDelaySec=6h
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+      Destination: /etc/systemd/system/regent-docker-prune.timer
+  - Name: containers-docker-prune-timer
+    Become: !Sudo
+    Detail: !Service
+      Name: regent-docker-prune.timer
+      State: Started
+      Enabled: true

@@ -1,0 +1,41 @@
+# Docker Engine from Docker's own repository, with buildx and compose (Debian, Ubuntu and derivatives). Alternative: docker-debian.
+# The distribution's own docker.io and containerd are replaced.
+Attributes:
+  - Name: containers-docker-ce-repository
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -s /etc/apt/sources.list.d/docker.sources ]
+    Remediate: !Runbook
+      Name: containers-docker-repository
+  - Name: containers-docker-ce-containerd
+    Become: !Sudo
+    Detail: !Apt
+      Package: containerd.io
+      State: Present
+  - Name: containers-docker-ce-cli
+    Become: !Sudo
+    Detail: !Apt
+      Package: docker-ce-cli
+      State: Present
+  - Name: containers-docker-ce-engine
+    Become: !Sudo
+    Detail: !Apt
+      Package: docker-ce
+      State: Present
+  - Name: containers-docker-ce-buildx
+    Become: !Sudo
+    Detail: !Apt
+      Package: docker-buildx-plugin
+      State: Present
+  - Name: containers-docker-ce-compose
+    Become: !Sudo
+    Detail: !Apt
+      Package: docker-compose-plugin
+      State: Present
+  - Name: containers-docker-ce-service
+    Become: !Sudo
+    Detail: !Service
+      Name: docker
+      State: Started
+      Enabled: true

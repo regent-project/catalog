@@ -1,4 +1,4 @@
-# OPS baseline: time synchronisation with chrony (RHEL, CentOS Stream, Rocky, Alma, Fedora, Amazon Linux).
+# Time synchronisation with chrony (RHEL, CentOS Stream, Rocky, Alma, Fedora, Amazon Linux).
 Attributes:
   - Name: ops-time-chrony-package
     Become: !Sudo

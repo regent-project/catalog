@@ -1,0 +1,15 @@
+# SSH: root cannot log in.
+# Do not apply it where Regent itself logs in as root.
+Attributes:
+  - Name: ops-sshd-permit-root-login
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'permitrootlogin no' || { printf '%s\n' "$settings" | grep -i '^permitrootlogin '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'PermitRootLogin'
+        value: 'no'

@@ -1,0 +1,14 @@
+Name: admin-departed
+Description: Close the accounts of people who left (their files are kept)
+Guide: |
+  Their sessions are ended at once.
+From: Host
+Inputs:
+  names: { Type: String }
+  group: { Type: String }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/departed.sh
+      Args: ['{{ inputs.names }}', '{{ inputs.group }}']

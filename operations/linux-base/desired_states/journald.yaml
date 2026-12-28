@@ -1,30 +1,32 @@
-# OPS baseline: persistent journal with bounded size and retention (applied when journald restarts).
+# Journal kept across reboots, bounded in size and time.
+# Variables: journal_max_size (default 1G), journal_retention (default 3month).
 Attributes:
-  - Name: ops-journald-section
+  - Name: ops-journald-directory
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/systemd/journald.conf.d/60-regent-ops.conf
-      State: !Present
-        Create: true
-      Line: !Raw "[Journal]"
-  - Name: ops-journald-storage
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -d /etc/systemd/journald.conf.d ]
+    Remediate: !Runbook
+      Name: ops-directory
+      Inputs:
+        path: '/etc/systemd/journald.conf.d'
+  - Name: ops-journald-settings
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/systemd/journald.conf.d/60-regent-ops.conf
-      State: !Present
-        Create: true
-      Line: !Raw "Storage=persistent"
-  - Name: ops-journald-system-max-use
+    Detail: !Template
+      Template: !InLine |
+        [Journal]
+        Storage=persistent
+        SystemMaxUse={{ max_size }}
+        MaxRetentionSec={{ retention }}
+      Destination: /etc/systemd/journald.conf.d/60-regent-ops.conf
+      Context:
+        max_size: "{{ journal_max_size | default(value='1G') }}"
+        retention: "{{ journal_retention | default(value='3month') }}"
+  - Name: ops-journald-running
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/systemd/journald.conf.d/60-regent-ops.conf
-      State: !Present
-        Create: true
-      Line: !Raw "SystemMaxUse=1G"
-  - Name: ops-journald-max-retention
-    Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/systemd/journald.conf.d/60-regent-ops.conf
-      State: !Present
-        Create: true
-      Line: !Raw "MaxRetentionSec=3month"
+    Detail: !CommandCheck
+      Cmd: |-
+        started=$(TZ=UTC systemctl show -p ActiveEnterTimestamp systemd-journald | cut -d= -f2-)
+        [ "$(date -d "$started" +%s)" -ge "$(stat -c %Y /etc/systemd/journald.conf.d/60-regent-ops.conf)" ] || { echo 'journald runs with its former settings'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-journald-restart

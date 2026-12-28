@@ -1,0 +1,10 @@
+Name: ops-journald-restart
+Description: Make journald take its settings
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: |
+        systemctl restart systemd-journald
+        journalctl --flush

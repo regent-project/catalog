@@ -1,0 +1,50 @@
+# Alloy: host metrics (CPU, memory, disks, network) to Prometheus, Mimir or any remote write endpoint.
+# Stack it on `alloy`. Variable: prometheus_remote_write_url (required).
+Attributes:
+  - Name: obs-alloy-metrics
+    Become: !Sudo
+    Detail: !Template
+      Template: !InLine |
+        prometheus.exporter.unix "host" { }
+
+        discovery.relabel "host" {
+          targets = prometheus.exporter.unix.host.targets
+
+          rule {
+            target_label = "instance"
+            replacement  = constants.hostname
+          }
+
+          rule {
+            target_label = "job"
+            replacement  = "node"
+          }
+        }
+
+        prometheus.scrape "host" {
+          targets    = discovery.relabel.host.output
+          forward_to = [prometheus.remote_write.host.receiver]
+        }
+
+        prometheus.remote_write "host" {
+          endpoint {
+            url = "{{ url }}"
+          }
+        }
+      Destination: /etc/alloy/regent-metrics.alloy
+      Context:
+        url: "{{ prometheus_remote_write_url }}"
+  - Name: obs-alloy-metrics-loaded
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        metrics=$(curl -fsS http://127.0.0.1:12345/metrics) || exit 1
+        printf '%s\n' "$metrics" | awk -v written="$(stat -c %Y /etc/alloy/regent-metrics.alloy)" '
+          /^alloy_config_last_load_successful/ { loaded = $NF }
+          /^alloy_config_last_load_success_timestamp_seconds/ { at = $NF }
+          END { exit !(loaded == 1 && at + 1 > written + 0) }
+        ' || { echo 'Alloy has not loaded this file: see journalctl -u alloy'; exit 1; }
+        health=$(curl -sS -w '%{http_code}' http://127.0.0.1:12345/-/healthy)
+        case $health in *200) ;; *) echo "$health"; exit 1 ;; esac
+    Remediate: !Runbook
+      Name: obs-alloy-reload

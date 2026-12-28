@@ -1,0 +1,41 @@
+# Docker Engine from Docker's own repository, with buildx and compose (RHEL, CentOS Stream, Rocky, Alma, Fedora).
+# Podman's docker command (podman-docker) and Fedora's moby-engine conflict with it: remove them first.
+Attributes:
+  - Name: containers-docker-ce-repository
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -s /etc/yum.repos.d/docker-ce.repo ]
+    Remediate: !Runbook
+      Name: containers-docker-repository
+  - Name: containers-docker-ce-containerd
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: containerd.io
+      State: Present
+  - Name: containers-docker-ce-cli
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: docker-ce-cli
+      State: Present
+  - Name: containers-docker-ce-engine
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: docker-ce
+      State: Present
+  - Name: containers-docker-ce-buildx
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: docker-buildx-plugin
+      State: Present
+  - Name: containers-docker-ce-compose
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: docker-compose-plugin
+      State: Present
+  - Name: containers-docker-ce-service
+    Become: !Sudo
+    Detail: !Service
+      Name: docker
+      State: Started
+      Enabled: true

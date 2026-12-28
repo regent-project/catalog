@@ -1,0 +1,8 @@
+Name: containers-docker-repository
+Description: Add Docker's package repository
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/docker-repository.sh

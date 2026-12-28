@@ -1,0 +1,27 @@
+# People who left: account locked and expired, SSH keys and group membership removed, sessions ended.
+# Their files are kept. Never list a name here and in `admins`: each state would undo the other.
+# Variables: departed_admins (required), names separated by spaces; admin_group (default admins).
+Attributes:
+  - Name: admin-departed
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        status=0
+        wrong() { echo "$1"; status=1; }
+        for name in {{ departed_admins }}; do
+          account=$(getent passwd "$name") || continue
+          shadow=$(getent shadow "$name")
+          case $(printf '%s\n' "$shadow" | cut -d: -f2) in '!'*) ;; *) wrong "$name: password not locked" ;; esac
+          [ "$(printf '%s\n' "$shadow" | cut -d: -f8)" = 1 ] || wrong "$name: account not expired"
+          home=$(printf '%s\n' "$account" | cut -d: -f6)
+          for keys in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; do
+            [ ! -e "$keys" ] || wrong "$name: $keys"
+          done
+          ! id -nG "$name" | tr ' ' '\n' | grep -qxF '{{ admin_group | default(value='admins') }}' || wrong "$name: still in the group"
+        done
+        exit "$status"
+    Remediate: !Runbook
+      Name: admin-departed
+      Inputs:
+        names: '{{ departed_admins }}'
+        group: '{{ admin_group | default(value=''admins'') }}'

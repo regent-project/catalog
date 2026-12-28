@@ -1,0 +1,54 @@
+# Alloy: traces, metrics and logs the applications of this host send with OTLP, forwarded over OTLP/HTTP.
+# Applications send to 127.0.0.1:4317 (gRPC) or 127.0.0.1:4318 (HTTP). Not with `otel-collector` (same ports).
+# Stack it on `alloy`. Variable: otlp_endpoint (required), e.g. https://otlp.example.com
+Attributes:
+  - Name: obs-alloy-otlp
+    Become: !Sudo
+    Detail: !Template
+      Template: !InLine |
+        otelcol.receiver.otlp "local" {
+          grpc {
+            endpoint = "127.0.0.1:4317"
+          }
+
+          http {
+            endpoint = "127.0.0.1:4318"
+          }
+
+          output {
+            metrics = [otelcol.processor.batch.local.input]
+            logs    = [otelcol.processor.batch.local.input]
+            traces  = [otelcol.processor.batch.local.input]
+          }
+        }
+
+        otelcol.processor.batch "local" {
+          output {
+            metrics = [otelcol.exporter.otlphttp.local.input]
+            logs    = [otelcol.exporter.otlphttp.local.input]
+            traces  = [otelcol.exporter.otlphttp.local.input]
+          }
+        }
+
+        otelcol.exporter.otlphttp "local" {
+          client {
+            endpoint = "{{ endpoint }}"
+          }
+        }
+      Destination: /etc/alloy/regent-otlp.alloy
+      Context:
+        endpoint: "{{ otlp_endpoint }}"
+  - Name: obs-alloy-otlp-loaded
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        metrics=$(curl -fsS http://127.0.0.1:12345/metrics) || exit 1
+        printf '%s\n' "$metrics" | awk -v written="$(stat -c %Y /etc/alloy/regent-otlp.alloy)" '
+          /^alloy_config_last_load_successful/ { loaded = $NF }
+          /^alloy_config_last_load_success_timestamp_seconds/ { at = $NF }
+          END { exit !(loaded == 1 && at + 1 > written + 0) }
+        ' || { echo 'Alloy has not loaded this file: see journalctl -u alloy'; exit 1; }
+        health=$(curl -sS -w '%{http_code}' http://127.0.0.1:12345/-/healthy)
+        case $health in *200) ;; *) echo "$health"; exit 1 ;; esac
+    Remediate: !Runbook
+      Name: obs-alloy-reload

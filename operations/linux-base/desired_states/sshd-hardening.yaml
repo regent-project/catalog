@@ -1,0 +1,62 @@
+# SSH: shorter login window, no X11, idle dead connections closed. It refuses nobody.
+Attributes:
+  - Name: ops-sshd-x11-forwarding
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'x11forwarding no' || { printf '%s\n' "$settings" | grep -i '^x11forwarding '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'X11Forwarding'
+        value: 'no'
+  - Name: ops-sshd-max-auth-tries
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'maxauthtries 4' || { printf '%s\n' "$settings" | grep -i '^maxauthtries '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'MaxAuthTries'
+        value: '4'
+  - Name: ops-sshd-login-grace-time
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'logingracetime 30' || { printf '%s\n' "$settings" | grep -i '^logingracetime '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'LoginGraceTime'
+        value: '30'
+  - Name: ops-sshd-client-alive-interval
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'clientaliveinterval 300' || { printf '%s\n' "$settings" | grep -i '^clientaliveinterval '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'ClientAliveInterval'
+        value: '300'
+  - Name: ops-sshd-client-alive-count-max
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'clientalivecountmax 2' || { printf '%s\n' "$settings" | grep -i '^clientalivecountmax '; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sshd-setting
+      Inputs:
+        key: 'ClientAliveCountMax'
+        value: '2'

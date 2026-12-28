@@ -1,0 +1,54 @@
+# Kernel: memory and link protections, running values and next boots (same values as ANSSI-BP-028).
+Attributes:
+  - Name: ops-sysctl-kernel.randomize_va_space
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/randomize_va_space ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/randomize_va_space)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'kernel.randomize_va_space = 2' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'kernel.randomize_va_space'
+        value: '2'
+  - Name: ops-sysctl-kernel.kptr_restrict
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/kptr_restrict ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/kptr_restrict)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'kernel.kptr_restrict = 2' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'kernel.kptr_restrict'
+        value: '2'
+  - Name: ops-sysctl-fs.protected_symlinks
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_symlinks ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_symlinks)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'fs.protected_symlinks = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'fs.protected_symlinks'
+        value: '1'
+  - Name: ops-sysctl-fs.protected_hardlinks
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_hardlinks ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_hardlinks)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'fs.protected_hardlinks = 1' /etc/sysctl.d/99-zz-regent-ops.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: ops-sysctl
+      Inputs:
+        key: 'fs.protected_hardlinks'
+        value: '1'

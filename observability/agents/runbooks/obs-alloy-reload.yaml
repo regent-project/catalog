@@ -1,0 +1,12 @@
+Name: obs-alloy-reload
+Description: Make Alloy read its configuration again
+Guide: |
+  Alloy keeps the former configuration when the new one is wrong: see `journalctl -u alloy`.
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: |
+        systemctl reload alloy
+        sleep 3

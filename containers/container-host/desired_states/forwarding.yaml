@@ -1,0 +1,17 @@
+# Kernel: IPv4 forwarding, which containers need to reach the network, set for every boot rather than by Docker only.
+# ANSSI-BP-028 (intermediary) asks for the opposite on hosts that are not routers: exclude its rule
+# anssi-R12-net.ipv4.ip_forward on container hosts.
+Attributes:
+  - Name: containers-sysctl-net.ipv4.ip_forward
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/ip_forward ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/ip_forward)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.ip_forward = 1' /etc/sysctl.d/99-zz-regent-containers.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: containers-sysctl
+      Inputs:
+        key: 'net.ipv4.ip_forward'
+        value: '1'

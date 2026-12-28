@@ -1,0 +1,59 @@
+# OpenTelemetry Collector (contrib), from its GitHub release: host metrics, and what the applications of this
+# host send to 127.0.0.1:4317 (gRPC) or 127.0.0.1:4318 (HTTP), forwarded over OTLP/HTTP. Not with `alloy-otlp`.
+# Variable: otlp_endpoint (required), e.g. https://otlp.example.com
+# To change the version or the pipelines, override obs-otel-collector.
+Attributes:
+  - Name: obs-otel-collector
+    Become: !Sudo
+    Detail: !OtelCollector
+      State: Present
+      Distribution: Contrib
+      Version: '0.167.0'
+      Config: |
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 127.0.0.1:4317
+              http:
+                endpoint: 127.0.0.1:4318
+          host_metrics:
+            collection_interval: 60s
+            scrapers:
+              cpu:
+              memory:
+              load:
+              disk:
+              filesystem:
+              network:
+        processors:
+          memory_limiter:
+            check_interval: 1s
+            limit_mib: 512
+          resource_detection:
+            detectors: [env, system]
+        exporters:
+          otlp_http:
+            endpoint: "{{ otlp_endpoint }}"
+            sending_queue:
+              batch:
+        service:
+          pipelines:
+            metrics:
+              receivers: [otlp, host_metrics]
+              processors: [memory_limiter, resource_detection]
+              exporters: [otlp_http]
+            logs:
+              receivers: [otlp]
+              processors: [memory_limiter, resource_detection]
+              exporters: [otlp_http]
+            traces:
+              receivers: [otlp]
+              processors: [memory_limiter, resource_detection]
+              exporters: [otlp_http]
+  - Name: obs-otel-collector-service
+    Become: !Sudo
+    Detail: !Service
+      Name: otelcol-contrib
+      State: Started
+      Enabled: true

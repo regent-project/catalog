@@ -1,0 +1,24 @@
+# Docker: containers' logs are rotated, so that they cannot fill the disk.
+# The containers created before keep their former setting until they are recreated. Restarts Docker.
+# Variables: docker_log_max_size (default 10m), docker_log_max_file (default 3).
+# Stack it on one of the Docker states. Only these keys of /etc/docker/daemon.json are managed (needs python3).
+Attributes:
+  - Name: containers-docker-log-rotation
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        python3 - '{ "log-driver": "json-file", "log-opts": { "max-size": "{{ docker_log_max_size | default(value='10m') }}", "max-file": "{{ docker_log_max_file | default(value='3') }}" } }' <<'EOF'
+        import json, sys
+        try:
+            current = json.load(open("/etc/docker/daemon.json"))
+        except (FileNotFoundError, ValueError) as error:
+            sys.exit("daemon.json: %s" % error)
+        wrong = [key for key, value in json.loads(sys.argv[1]).items() if current.get(key) != value]
+        if wrong:
+            sys.exit("daemon.json: missing or different: " + ", ".join(wrong))
+        EOF
+    Remediate: !Runbook
+      Name: containers-docker-settings
+      Inputs:
+        settings: '{ "log-driver": "json-file", "log-opts": { "max-size": "{{ docker_log_max_size | default(value=''10m'') }}", "max-file": "{{ docker_log_max_file | default(value=''3'') }}" } }'
+        how: 'restart'

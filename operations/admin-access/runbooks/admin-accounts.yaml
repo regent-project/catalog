@@ -1,0 +1,12 @@
+Name: admin-accounts
+Description: Create administrators and set their SSH keys
+From: Host
+Inputs:
+  admins: { Type: String }
+  group: { Type: String }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/accounts.sh
+      Args: ['{{ inputs.admins }}', '{{ inputs.group }}']

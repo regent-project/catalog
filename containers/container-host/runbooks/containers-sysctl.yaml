@@ -1,0 +1,17 @@
+Name: containers-sysctl
+Description: Set a kernel parameter now and for the next boots
+From: Host
+Inputs:
+  key: { Type: String }
+  value: { Type: String }
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/set-key.sh
+      Args: ['/etc/sysctl.d/99-zz-regent-containers.conf', '{{ inputs.key }}', '{{ inputs.value }}', ' = ']
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: |
+        sysctl -w "$REGENT_INPUT_KEY=$REGENT_INPUT_VALUE"

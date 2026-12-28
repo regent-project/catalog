@@ -1,4 +1,4 @@
-# OPS baseline: Linux audit daemon (RHEL, CentOS Stream, Rocky, Alma, Fedora, Amazon Linux).
+# Linux audit daemon (RHEL, CentOS Stream, Rocky, Alma, Fedora, Amazon Linux).
 Attributes:
   - Name: ops-auditd-package
     Become: !Sudo

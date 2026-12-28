@@ -1,0 +1,36 @@
+# Kernel: limits many containers reach (file watchers: "too many open files"; memory maps: Elasticsearch, OpenSearch).
+# Higher values already in place are kept.
+Attributes:
+  - Name: containers-sysctl-fs.inotify.max_user_instances
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        running=$(cat /proc/sys/fs/inotify/max_user_instances)
+        [ "$running" -ge 1024 ] || { echo "running: $running, expected: at least 1024"; exit 1; }
+    Remediate: !Runbook
+      Name: containers-sysctl
+      Inputs:
+        key: 'fs.inotify.max_user_instances'
+        value: '1024'
+  - Name: containers-sysctl-fs.inotify.max_user_watches
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        running=$(cat /proc/sys/fs/inotify/max_user_watches)
+        [ "$running" -ge 524288 ] || { echo "running: $running, expected: at least 524288"; exit 1; }
+    Remediate: !Runbook
+      Name: containers-sysctl
+      Inputs:
+        key: 'fs.inotify.max_user_watches'
+        value: '524288'
+  - Name: containers-sysctl-vm.max_map_count
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        running=$(cat /proc/sys/vm/max_map_count)
+        [ "$running" -ge 262144 ] || { echo "running: $running, expected: at least 262144"; exit 1; }
+    Remediate: !Runbook
+      Name: containers-sysctl
+      Inputs:
+        key: 'vm.max_map_count'
+        value: '262144'

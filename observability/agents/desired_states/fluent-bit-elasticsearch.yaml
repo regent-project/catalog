@@ -1,0 +1,38 @@
+# Fluent Bit: the systemd journal to Elasticsearch or OpenSearch (indices journal-YYYY.MM.DD). Debian, Ubuntu, RHEL family (not Fedora), Amazon Linux.
+# Variables: elasticsearch_host (required), elasticsearch_port (default 9200), elasticsearch_tls (on or off, default on).
+# Alternative: fluent-bit-loki.
+Attributes:
+  - Name: obs-fluent-bit
+    Become: !Sudo
+    Detail: !FluentBit
+      State: Present
+      Config:
+        Format: Yaml
+        Content: |
+          service:
+            flush: 5
+            log_level: warn
+          pipeline:
+            inputs:
+              - name: systemd
+                tag: journal.*
+                db: /var/log/fluent-bit-journal.db
+                read_from_tail: on
+                lowercase: on
+                strip_underscores: on
+            outputs:
+              - name: es
+                match: '*'
+                host: "{{ elasticsearch_host }}"
+                port: {{ elasticsearch_port | default(value='9200') }}
+                tls: {{ elasticsearch_tls | default(value='on') }}
+                logstash_format: on
+                logstash_prefix: journal
+                replace_dots: on
+                suppress_type_name: on
+  - Name: obs-fluent-bit-service
+    Become: !Sudo
+    Detail: !Service
+      Name: fluent-bit
+      State: Started
+      Enabled: true
