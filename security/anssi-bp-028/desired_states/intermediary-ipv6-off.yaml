@@ -1,128 +1,237 @@
-# ANSSI-BP-028 v2.0, R13 (intermediary): IPv6 disabled. Stack it only on hosts that do not use IPv6.
+# ANSSI-BP-028 v2.0, R13 (intermediary): IPv6 disabled, now and for the next boots. Stack it only on hosts that
+# do not use IPv6, and not on those Regent reaches over it.
 Attributes:
   - Name: anssi-R13-net.ipv6.conf.all.router_solicitations
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.router_solicitations = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/router_solicitations ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/router_solicitations)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.router_solicitations = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.router_solicitations'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.accept_ra_rtr_pref
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.accept_ra_rtr_pref = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/accept_ra_rtr_pref ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/accept_ra_rtr_pref)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.accept_ra_rtr_pref = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.accept_ra_rtr_pref'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.accept_ra_pinfo
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.accept_ra_pinfo = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/accept_ra_pinfo ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/accept_ra_pinfo)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.accept_ra_pinfo = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.accept_ra_pinfo'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.accept_ra_defrtr
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.accept_ra_defrtr = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/accept_ra_defrtr ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/accept_ra_defrtr)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.accept_ra_defrtr = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.accept_ra_defrtr'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.autoconf
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.autoconf = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/autoconf ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/autoconf)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.autoconf = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.autoconf'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.accept_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.accept_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.accept_redirects'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.accept_source_route
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.accept_source_route = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.accept_source_route'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.all.max_addresses
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.max_addresses = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/max_addresses ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/max_addresses)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.max_addresses = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.max_addresses'
+        value: '1'
   - Name: anssi-R13-net.ipv6.conf.all.disable_ipv6
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.all.disable_ipv6 = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/all/disable_ipv6 ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/all/disable_ipv6)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.all.disable_ipv6 = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.all.disable_ipv6'
+        value: '1'
   - Name: anssi-R13-net.ipv6.conf.default.router_solicitations
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.router_solicitations = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/router_solicitations ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/router_solicitations)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.router_solicitations = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.router_solicitations'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.accept_ra_rtr_pref
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.accept_ra_rtr_pref = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/accept_ra_rtr_pref ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/accept_ra_rtr_pref)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.accept_ra_rtr_pref = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.accept_ra_rtr_pref'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.accept_ra_pinfo
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.accept_ra_pinfo = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/accept_ra_pinfo ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/accept_ra_pinfo)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.accept_ra_pinfo = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.accept_ra_pinfo'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.accept_ra_defrtr
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.accept_ra_defrtr = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/accept_ra_defrtr ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/accept_ra_defrtr)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.accept_ra_defrtr = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.accept_ra_defrtr'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.autoconf
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.autoconf = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/autoconf ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/autoconf)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.autoconf = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.autoconf'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.accept_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.accept_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.accept_redirects'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.accept_source_route
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.accept_source_route = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.accept_source_route'
+        value: '0'
   - Name: anssi-R13-net.ipv6.conf.default.max_addresses
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.max_addresses = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/max_addresses ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/max_addresses)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.max_addresses = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.max_addresses'
+        value: '1'
   - Name: anssi-R13-net.ipv6.conf.default.disable_ipv6
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/61-regent-anssi-ipv6.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv6.conf.default.disable_ipv6 = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv6/conf/default/disable_ipv6 ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv6/conf/default/disable_ipv6)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv6.conf.default.disable_ipv6 = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv6.conf.default.disable_ipv6'
+        value: '1'

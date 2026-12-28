@@ -1,0 +1,31 @@
+# ANSSI-BP-028 v2.0, R10 (enhanced): no kernel module can be loaded once the host has started, until its next
+# boot. Stack it only on hosts that load all their modules while booting: afterwards a firewall rule, a USB
+# device, a container network or a file system that needs a new one fails. Takes effect at the next boot
+# (anssi-R10-modules-locked stays non-compliant until then); to undo it, disable the service and reboot.
+Attributes:
+  - Name: anssi-R10-unit
+    Become: !Sudo
+    Detail: !Template
+      Destination: /etc/systemd/system/regent-anssi-modules-locked.service
+      Template: !InLine |
+        [Unit]
+        Description=No kernel module loading from now on (ANSSI-BP-028 R10)
+        After=multi-user.target
+
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        ExecStart=/sbin/sysctl -w kernel.modules_disabled=1
+
+        [Install]
+        WantedBy=multi-user.target
+  - Name: anssi-R10-service
+    Become: !Sudo
+    Detail: !Service
+      Name: regent-anssi-modules-locked.service
+      Enabled: true
+  - Name: anssi-R10-modules-locked
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ "$(cat /proc/sys/kernel/modules_disabled)" = 1 ] || { echo 'modules can still be loaded: reboot'; exit 1; }

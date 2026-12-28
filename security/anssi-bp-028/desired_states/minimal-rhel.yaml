@@ -1,4 +1,8 @@
-# ANSSI-BP-028 v2.0, level minimal, rhel family: R62 (legacy network services removed), R61 (regular updates).
+# ANSSI-BP-028 v2.0, level minimal, RHEL family (RHEL / Rocky / Alma 9+, CentOS Stream, Fedora, Amazon Linux
+# 2023): R31 (password strength, lockout, history), R59 (signed packages), R61 (updates), R62 (legacy network
+# services removed). R31 needs an authselect profile. It changes PAM: keep a root session open the first time.
+# Fedora 41+ names its timer dnf5-automatic.timer: override anssi-R61-updates-timer there.
+# Left out: the yearly expiry of root's password (once expired, root's cron jobs stop). Also localpkg_gpgcheck: it refuses the unsigned packages installed from a file.
 Attributes:
   - Name: anssi-R62-remove-telnet
     Become: !Sudo
@@ -60,6 +64,24 @@ Attributes:
     Detail: !YumDnf
       Package: sendmail
       State: Absent
+  - Name: anssi-R59-gpgcheck
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "gpgcheck" { n++; if ($2 != "1") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/dnf/dnf.conf ||
+          { echo 'gpgcheck is not 1 in /etc/dnf/dnf.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/dnf/dnf.conf'
+        key: 'gpgcheck'
+        value: '1'
+        separator: '='
+  - Name: anssi-R59-signed-packages
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        ! grep -EHsr '^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*(0|no|false|off)' /etc/yum.repos.d
   - Name: anssi-R61-updates-package
     Become: !Sudo
     Detail: !YumDnf
@@ -71,3 +93,148 @@ Attributes:
       Name: dnf-automatic-install.timer
       State: Started
       Enabled: true
+  - Name: anssi-R61-no-pending-security-update
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 2m
+      Cmd: |-
+        pending=$(dnf -q updateinfo list --security) || { echo 'dnf cannot list the updates'; exit 1; }
+        pending=$(printf '%s\n' "$pending" | awk '/[Ss]ec/ { print $NF }' | head -n 5)
+        [ -z "$pending" ] || { echo "security updates to install:" $pending; exit 1; }
+  - Name: anssi-R31-pwquality-package
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: libpwquality
+      State: Present
+  - Name: anssi-R31-minlen
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "minlen" { n++; if ($2 != "15") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/pwquality.conf ||
+          { echo 'minlen is not 15 in /etc/security/pwquality.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/pwquality.conf'
+        key: 'minlen'
+        value: '15'
+        separator: ' = '
+  - Name: anssi-R31-digit
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "dcredit" { n++; if ($2 != "-1") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/pwquality.conf ||
+          { echo 'dcredit is not -1 in /etc/security/pwquality.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/pwquality.conf'
+        key: 'dcredit'
+        value: '-1'
+        separator: ' = '
+  - Name: anssi-R31-upper-case
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "ucredit" { n++; if ($2 != "-1") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/pwquality.conf ||
+          { echo 'ucredit is not -1 in /etc/security/pwquality.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/pwquality.conf'
+        key: 'ucredit'
+        value: '-1'
+        separator: ' = '
+  - Name: anssi-R31-lower-case
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "lcredit" { n++; if ($2 != "-1") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/pwquality.conf ||
+          { echo 'lcredit is not -1 in /etc/security/pwquality.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/pwquality.conf'
+        key: 'lcredit'
+        value: '-1'
+        separator: ' = '
+  - Name: anssi-R31-special
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "ocredit" { n++; if ($2 != "-1") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/pwquality.conf ||
+          { echo 'ocredit is not -1 in /etc/security/pwquality.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/pwquality.conf'
+        key: 'ocredit'
+        value: '-1'
+        separator: ' = '
+  - Name: anssi-R31-pwquality-active
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        grep -Eqs '^[^#]*password.*pam_pwquality\.so' /etc/pam.d/system-auth || { echo 'pam_pwquality is not in /etc/pam.d/system-auth'; exit 1; }
+  - Name: anssi-R31-lock-after
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "deny" { n++; if ($2 != "3") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/faillock.conf ||
+          { echo 'deny is not 3 in /etc/security/faillock.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/faillock.conf'
+        key: 'deny'
+        value: '3'
+        separator: ' = '
+  - Name: anssi-R31-lock-interval
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "fail_interval" { n++; if ($2 != "900") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/faillock.conf ||
+          { echo 'fail_interval is not 900 in /etc/security/faillock.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/faillock.conf'
+        key: 'fail_interval'
+        value: '900'
+        separator: ' = '
+  - Name: anssi-R31-unlock-after
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "unlock_time" { n++; if ($2 != "900") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/security/faillock.conf ||
+          { echo 'unlock_time is not 900 in /etc/security/faillock.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/security/faillock.conf'
+        key: 'unlock_time'
+        value: '900'
+        separator: ' = '
+  - Name: anssi-R31-lock-root
+    Become: !Sudo
+    Detail: !LineInFile
+      FilePath: /etc/security/faillock.conf
+      State: !Present
+        Create: true
+      Line: !Raw 'even_deny_root'
+  - Name: anssi-R31-faillock-active
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        grep -Eqs '^[^#]*auth.*pam_faillock\.so.*authfail' /etc/pam.d/system-auth || { echo 'pam_faillock is not in /etc/pam.d/system-auth'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-pam-faillock
+  - Name: anssi-R31-password-history
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        grep -Eqs '^[^#]*password.*pam_pwhistory\.so' /etc/pam.d/system-auth || { echo 'pam_pwhistory is not in /etc/pam.d/system-auth'; exit 1; }
+        awk '{ sub(/=/, " ") } $1 == "remember" && $2 >= 2 { ok = 1 } END { exit !ok }' /etc/security/pwhistory.conf ||
+          { echo 'remember is under 2 in /etc/security/pwhistory.conf'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-pam-pwhistory

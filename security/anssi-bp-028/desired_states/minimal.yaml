@@ -1,25 +1,100 @@
-# ANSSI-BP-028 v2.0, level minimal: what can be set the same way on every family.
-# Stack the family state (minimal-debian / minimal-rhel) next to it. Rules with no automation here:
-# R30, R53, R54, R56, R58, R59, R80 (to be checked by hand), R31 (PAM: per family, not shipped yet).
+# ANSSI-BP-028 v2.0, level minimal: what is the same on every family (R53, R54, R56, R68).
+# Stack it after the family's state (minimal-debian / minimal-rhel). Checks without a fix (R53, R54 but the
+# sticky bit, R56, R68 weak passwords): a person decides what to do with what they find.
 Attributes:
+  - Name: anssi-R53-no-orphan-files
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 10m
+      Cmd: |-
+        mounts=$(findmnt -rn -o TARGET -t ext2,ext3,ext4,xfs,btrfs,f2fs,zfs,jfs,tmpfs | sort -u)
+        [ -n "$mounts" ] || { echo 'no local file system found'; exit 1; }
+        found=$(find $mounts -xdev \( -path /var/lib/docker -o -path /var/lib/containers -o -path /var/lib/containerd -o -path /var/lib/kubelet -o -name .snapshots \) -prune -o \( -nouser -o -nogroup \) -print 2>/dev/null | head -n 5)
+        [ -z "$found" ] || { echo "files without a known owner or group:" $found; exit 1; }
+  - Name: anssi-R54-sticky-bit
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 10m
+      Cmd: |-
+        mounts=$(findmnt -rn -o TARGET -t ext2,ext3,ext4,xfs,btrfs,f2fs,zfs,jfs,tmpfs | sort -u)
+        [ -n "$mounts" ] || { echo 'no local file system found'; exit 1; }
+        found=$(find $mounts -xdev \( -path /var/lib/docker -o -path /var/lib/containers -o -path /var/lib/containerd -o -path /var/lib/kubelet -o -name .snapshots \) -prune -o -type d -perm -0002 ! -perm -1000 -print 2>/dev/null | head -n 5)
+        [ -z "$found" ] || { echo "writable by everyone without the sticky bit:" $found; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sticky-bit
+  - Name: anssi-R54-shared-directories-owner
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 10m
+      Cmd: |-
+        mounts=$(findmnt -rn -o TARGET -t ext2,ext3,ext4,xfs,btrfs,f2fs,zfs,jfs,tmpfs | sort -u)
+        [ -n "$mounts" ] || { echo 'no local file system found'; exit 1; }
+        found=$(find $mounts -xdev \( -path /var/lib/docker -o -path /var/lib/containers -o -path /var/lib/containerd -o -path /var/lib/kubelet -o -name .snapshots \) -prune -o -type d -perm -0002 ! -user root -print 2>/dev/null | head -n 5)
+        [ -z "$found" ] || { echo "writable by everyone, not owned by root:" $found; exit 1; }
+  - Name: anssi-R54-no-world-writable-files
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 10m
+      Cmd: |-
+        mounts=$(findmnt -rn -o TARGET -t ext2,ext3,ext4,xfs,btrfs,f2fs,zfs,jfs,tmpfs | sort -u)
+        [ -n "$mounts" ] || { echo 'no local file system found'; exit 1; }
+        found=$(find $mounts -xdev \( -path /var/lib/docker -o -path /var/lib/containers -o -path /var/lib/containerd -o -path /var/lib/kubelet -o -name .snapshots \) -prune -o -type f -perm -0002 -print 2>/dev/null | head -n 5)
+        [ -z "$found" ] || { echo "files writable by everyone:" $found; exit 1; }
+  - Name: anssi-R56-setuid-from-packages
+    Become: !Sudo
+    Detail: !CommandCheck
+      Timeout: 10m
+      Cmd: |-
+        mounts=$(findmnt -rn -o TARGET -t ext2,ext3,ext4,xfs,btrfs,f2fs,zfs,jfs | sort -u)
+        [ -n "$mounts" ] || { echo 'no local file system found'; exit 1; }
+        unknown=$(find $mounts -xdev \( -path /var/lib/docker -o -path /var/lib/containers -o -path /var/lib/containerd -o -path /var/lib/kubelet -o -name .snapshots \) -prune -o -type f -perm /6000 -print 2>/dev/null | while read -r file; do
+          if [ -e /var/lib/dpkg/status ]; then
+            dpkg-query -S "$file" >/dev/null 2>&1 || dpkg-query -S "${file#/usr}" >/dev/null 2>&1 || echo "$file"
+          else
+            rpm -qf "$file" >/dev/null 2>&1 || echo "$file"
+          fi
+        done | head -n 5)
+        [ -z "$unknown" ] || { echo "setuid or setgid, from no package:" $unknown; exit 1; }
   - Name: anssi-R68-encrypt-method
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/login.defs
-      State: !Present
-        Create: true
-      Line: !Raw "ENCRYPT_METHOD SHA512"
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '$1 == "ENCRYPT_METHOD" { n++; if ($2 != "YESCRYPT" && $2 != "SHA512") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/login.defs ||
+          { echo 'ENCRYPT_METHOD is neither YESCRYPT nor SHA512 in /etc/login.defs'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-password-hashing
   - Name: anssi-R68-sha-crypt-min-rounds
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/login.defs
-      State: !Present
-        Create: true
-      Line: !Raw "SHA_CRYPT_MIN_ROUNDS 65536"
-  - Name: anssi-R31-pass-min-len
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "SHA_CRYPT_MIN_ROUNDS" { n++; if ($2 != "65536") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/login.defs ||
+          { echo 'SHA_CRYPT_MIN_ROUNDS is not 65536 in /etc/login.defs'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/login.defs'
+        key: 'SHA_CRYPT_MIN_ROUNDS'
+        value: '65536'
+  - Name: anssi-R68-sha-crypt-max-rounds
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/login.defs
-      State: !Present
-        Create: true
-      Line: !Raw "PASS_MIN_LEN 15"
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "SHA_CRYPT_MAX_ROUNDS" { n++; if ($2 != "65536") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/login.defs ||
+          { echo 'SHA_CRYPT_MAX_ROUNDS is not 65536 in /etc/login.defs'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/login.defs'
+        key: 'SHA_CRYPT_MAX_ROUNDS'
+        value: '65536'
+  - Name: anssi-R68-pam-method
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        ! grep -EHs '^[^#]*password.*pam_unix\.so.* (md5|bigcrypt|sha256|blowfish)' /etc/pam.d/common-password /etc/pam.d/system-auth /etc/pam.d/password-auth
+  - Name: anssi-R68-no-weak-passwords
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        weak=$(awk -F: '$2 == "" || $2 ~ /^!*\$(1|md5|sha1|2a?)\$/ || $2 ~ /^[A-Za-z0-9.\/]/ { print $1 }' /etc/shadow)
+        [ -z "$weak" ] || { echo "no password, or a weak hash:" $weak; exit 1; }

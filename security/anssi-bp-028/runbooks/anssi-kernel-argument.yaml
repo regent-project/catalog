@@ -1,0 +1,14 @@
+Name: anssi-kernel-argument
+Description: Add an argument to the kernel command line of every GRUB entry
+Guide: |
+  The host must be rebooted for the kernel to take it.
+From: Host
+Inputs:
+  argument: { Type: String }
+Actions:
+  - Name: update the boot entries
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/kernel-argument.sh
+      Args: ['{{ inputs.argument }}']

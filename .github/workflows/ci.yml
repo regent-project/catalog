@@ -1,5 +1,5 @@
-# Every push and pull request: each desired state is valid for the released
-# reg, and its attributes are named without duplicates.
+# Every push and pull request: each desired state and runbook is valid for
+# the released reg, and named without duplicates.
 name: ci
 
 on:

@@ -1,0 +1,28 @@
+# ANSSI-BP-028 v2.0, level enhanced, RHEL family: R37 (SELinux enforcing), R64 (its policy), R73 (auditd itself).
+# R45 (AppArmor) does not apply. A host whose SELinux is disabled must be relabelled by hand first. On a
+# permissive one, read `ausearch -m avc` before Apply: what is only logged today will be refused.
+Attributes:
+  - Name: anssi-R73-auditd-package
+    Become: !Sudo
+    Detail: !YumDnf
+      Package: audit
+      State: Present
+  - Name: anssi-R73-auditd-service
+    Become: !Sudo
+    Detail: !Service
+      Name: auditd
+      State: Started
+      Enabled: true
+  - Name: anssi-R64-selinux-policy
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        grep -Eq '^SELINUXTYPE=(targeted|mls)[[:space:]]*$' /etc/selinux/config || { echo 'the SELinux policy is neither targeted nor mls'; exit 1; }
+  - Name: anssi-R37-access-control
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ "$(getenforce)" = Enforcing ] || { echo "SELinux: $(getenforce)"; exit 1; }
+        grep -Eq '^SELINUX=enforcing[[:space:]]*$' /etc/selinux/config || { echo 'not enforcing at the next boot'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-selinux-enforcing

@@ -1,0 +1,14 @@
+Name: anssi-file-permissions
+Description: Give a system file back to root and remove the permissions beyond a mode
+From: Host
+Inputs:
+  path: { Type: String, Description: may hold wildcards }
+  groups: { Type: String, Default: root, Description: 'groups accepted, separated by spaces' }
+  mode: { Type: String, Description: "the widest mode accepted, e.g. '0640'" }
+Actions:
+  - Name: owner, group, mode
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/file-permissions.sh
+      Args: ['{{ inputs.path }}', '{{ inputs.groups }}', '{{ inputs.mode }}']

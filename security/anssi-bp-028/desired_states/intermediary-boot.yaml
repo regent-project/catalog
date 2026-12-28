@@ -1,0 +1,188 @@
+# ANSSI-BP-028 v2.0, R8 (intermediary): arguments of the kernel, added to every GRUB entry and taken at the next
+# boot; anssi-R8-booted-with-arguments stays non-compliant until then. They cost performance: l1tf=full,force and
+# mds=full,nosmt turn hyper-threading off, page_poison and slub_debug slow memory allocations, mce=0 stops the
+# host on a hardware memory error. Try them on a test machine first.
+Attributes:
+  - Name: anssi-R8-l1tf
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "l1tf=full,force") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'l1tf=full,force is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'l1tf=full,force'
+  - Name: anssi-R8-page_poison
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "page_poison=on") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'page_poison=on is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'page_poison=on'
+  - Name: anssi-R8-pti
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "pti=on") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'pti=on is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'pti=on'
+  - Name: anssi-R8-slab_nomerge
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "slab_nomerge=yes") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'slab_nomerge=yes is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'slab_nomerge=yes'
+  - Name: anssi-R8-slub_debug
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "slub_debug=FZP") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'slub_debug=FZP is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'slub_debug=FZP'
+  - Name: anssi-R8-spec_store_bypass_disable
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "spec_store_bypass_disable=seccomp") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'spec_store_bypass_disable=seccomp is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'spec_store_bypass_disable=seccomp'
+  - Name: anssi-R8-spectre_v2
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "spectre_v2=on") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'spectre_v2=on is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'spectre_v2=on'
+  - Name: anssi-R8-mds
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "mds=full,nosmt") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'mds=full,nosmt is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'mds=full,nosmt'
+  - Name: anssi-R8-mce
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "mce=0") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'mce=0 is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'mce=0'
+  - Name: anssi-R8-page_alloc.shuffle
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "page_alloc.shuffle=1") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'page_alloc.shuffle=1 is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'page_alloc.shuffle=1'
+  - Name: anssi-R8-rng_core.default_quality
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "rng_core.default_quality=500") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'rng_core.default_quality=500 is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'rng_core.default_quality=500'
+  - Name: anssi-R8-booted-with-arguments
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for argument in l1tf=full,force page_poison=on pti=on slab_nomerge=yes slub_debug=FZP spec_store_bypass_disable=seccomp spectre_v2=on mds=full,nosmt mce=0 page_alloc.shuffle=1 rng_core.default_quality=500; do
+          grep -qwF -- "$argument" /proc/cmdline || { echo "$argument: not in the running kernel, reboot"; exit 1; }
+        done

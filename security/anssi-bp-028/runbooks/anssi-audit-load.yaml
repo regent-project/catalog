@@ -1,0 +1,8 @@
+Name: anssi-audit-load
+Description: Load the audit rules
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/audit-load.sh

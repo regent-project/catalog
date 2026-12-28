@@ -1,0 +1,9 @@
+Name: anssi-selinux-enforcing
+Description: Switch SELinux to enforcing
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/selinux-enforcing.sh
+      Include: [scripts/set-key.sh]

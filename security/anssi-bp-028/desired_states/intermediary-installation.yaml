@@ -1,0 +1,110 @@
+# ANSSI-BP-028 v2.0, level intermediary, what is decided when the host is installed: R3 (Secure Boot), R5 (boot
+# loader password), R28 (partitions and mount options), R55 (temporary directories per account). Checks only: a
+# wrong move there stops the boot or the logins, Regent's included. Leave out the ones that do not fit the host.
+# R5: set it with grub2-setpassword (RHEL) or in /etc/grub.d/40_custom (Debian), and give the usual boot entries
+# --unrestricted, or the host waits for the password at each boot. R28: noexec on /var is left out, it breaks dpkg.
+# R55: pam_namespace with /tmp and /var/tmp in /etc/security/namespace.conf.
+Attributes:
+  - Name: anssi-R3-secure-boot
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        state=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')
+        [ "$state" = 1 ] || { echo 'Secure Boot is off, or the host does not boot with UEFI'; exit 1; }
+  - Name: anssi-R5-boot-loader-password
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        cat /boot/grub/grub.cfg /boot/grub2/grub.cfg /boot/grub2/user.cfg /boot/efi/EFI/*/user.cfg 2>/dev/null |
+          grep -Eq '^[[:space:]]*(password_pbkdf2[[:space:]]+[^[:space:]]+[[:space:]]+grub\.pbkdf2|GRUB2_PASSWORD=grub\.pbkdf2)' ||
+          { echo 'GRUB has no password'; exit 1; }
+  - Name: anssi-R28-boot
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /boot | tail -n 1)
+        [ -n "$options" ] || { echo '/boot is not a file system of its own'; exit 1; }
+        for option in nodev nosuid noexec; do
+          case ",$options," in *",$option,"*) ;; *) echo "/boot: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-opt
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /opt | tail -n 1)
+        [ -n "$options" ] || { echo '/opt is not a file system of its own'; exit 1; }
+        for option in nodev nosuid; do
+          case ",$options," in *",$option,"*) ;; *) echo "/opt: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-tmp
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /tmp | tail -n 1)
+        [ -n "$options" ] || { echo '/tmp is not a file system of its own'; exit 1; }
+        for option in nodev nosuid noexec; do
+          case ",$options," in *",$option,"*) ;; *) echo "/tmp: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-srv
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /srv | tail -n 1)
+        [ -n "$options" ] || { echo '/srv is not a file system of its own'; exit 1; }
+        for option in nodev nosuid; do
+          case ",$options," in *",$option,"*) ;; *) echo "/srv: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-home
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /home | tail -n 1)
+        [ -n "$options" ] || { echo '/home is not a file system of its own'; exit 1; }
+        for option in nodev nosuid noexec; do
+          case ",$options," in *",$option,"*) ;; *) echo "/home: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-usr
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /usr | tail -n 1)
+        [ -n "$options" ] || { echo '/usr is not a file system of its own'; exit 1; }
+        for option in nodev; do
+          case ",$options," in *",$option,"*) ;; *) echo "/usr: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-var
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /var | tail -n 1)
+        [ -n "$options" ] || { echo '/var is not a file system of its own'; exit 1; }
+        for option in nodev nosuid; do
+          case ",$options," in *",$option,"*) ;; *) echo "/var: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-var-log
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /var/log | tail -n 1)
+        [ -n "$options" ] || { echo '/var/log is not a file system of its own'; exit 1; }
+        for option in nodev nosuid noexec; do
+          case ",$options," in *",$option,"*) ;; *) echo "/var/log: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R28-var-tmp
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        options=$(findmnt -n -o OPTIONS -M /var/tmp | tail -n 1)
+        [ -n "$options" ] || { echo '/var/tmp is not a file system of its own'; exit 1; }
+        for option in nodev nosuid noexec; do
+          case ",$options," in *",$option,"*) ;; *) echo "/var/tmp: no $option"; exit 1 ;; esac
+        done
+  - Name: anssi-R55-private-temporary-directories
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for directory in /tmp /var/tmp; do
+          awk -v d="$directory" '$1 == d { ok = 1 } END { exit !ok }' /etc/security/namespace.conf /etc/security/namespace.d/*.conf 2>/dev/null ||
+            { echo "$directory is shared: not in /etc/security/namespace.conf"; exit 1; }
+        done
+        grep -Eqs '^[^#]*session.*pam_namespace\.so' /etc/pam.d/sshd /etc/pam.d/common-session || { echo 'SSH sessions do not use pam_namespace'; exit 1; }

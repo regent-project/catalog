@@ -1,0 +1,21 @@
+# ANSSI-BP-028 v2.0, level intermediary, Debian family: R79 (integrity of an exposed host): AIDE and its
+# first database, which takes the host as it is now for reference (minutes of disk reads). Hardening each exposed
+# service stays manual.
+Attributes:
+  - Name: anssi-R79-aide-package
+    Become: !Sudo
+    Detail: !Apt
+      Package: aide
+      State: Present
+  - Name: anssi-R79-aide-common-package
+    Become: !Sudo
+    Detail: !Apt
+      Package: aide-common
+      State: Present
+  - Name: anssi-R79-aide-database
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -s /var/lib/aide/aide.db ] || [ -s /var/lib/aide/aide.db.gz ] || { echo 'no AIDE database'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-aide-init

@@ -1,0 +1,26 @@
+# ANSSI-BP-028 v2.0, R7 (enhanced): iommu=force, added to every GRUB entry and taken at the next boot;
+# anssi-R7-booted-with-arguments stays non-compliant until then. Try it on a test machine first.
+Attributes:
+  - Name: anssi-R7-iommu
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        if command -v grubby >/dev/null; then
+          entries=$(grubby --info=ALL | sed -n 's/^args=//p' | tr -d '"')
+        else
+          entries=$(cat /boot/grub/grub.cfg /boot/grub2/grub.cfg 2>/dev/null | grep -E '^[[:space:]]*linux(16|efi)?[[:space:]]' | grep -v memtest)
+        fi
+        [ -n "$entries" ] || { echo 'no GRUB entry found'; exit 1; }
+        printf '%s\n' "$entries" | awk '{ found = 0; for (i = 1; i <= NF; i++) if ($i == "iommu=force") found = 1; if (!found) missing = 1 } END { exit missing }' ||
+          { echo 'iommu=force is missing from a boot entry'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-kernel-argument
+      Inputs:
+        argument: 'iommu=force'
+  - Name: anssi-R7-booted-with-arguments
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for argument in iommu=force; do
+          grep -qwF -- "$argument" /proc/cmdline || { echo "$argument: not in the running kernel, reboot"; exit 1; }
+        done

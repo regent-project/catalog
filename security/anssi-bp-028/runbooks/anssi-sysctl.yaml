@@ -1,0 +1,18 @@
+Name: anssi-sysctl
+Description: Set a kernel parameter now and for the next boots
+From: Host
+Inputs:
+  key: { Type: String }
+  value: { Type: String }
+Actions:
+  - Name: for the next boots
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/set-key.sh
+      Args: [/etc/sysctl.d/99-zz-regent-anssi.conf, '{{ inputs.key }}', '{{ inputs.value }}', ' = ']
+  - Name: now
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: sysctl -w "$REGENT_INPUT_KEY=$REGENT_INPUT_VALUE"

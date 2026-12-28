@@ -1,0 +1,10 @@
+Name: anssi-pam-faillock
+Description: Lock accounts after failed logins (pam_faillock)
+Guide: |
+  Keep a root session open while trying it. The former /etc/pam.d is kept in /var/backups/regent-anssi-pam.d.
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/pam-faillock.sh

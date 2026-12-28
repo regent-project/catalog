@@ -1,0 +1,9 @@
+Name: anssi-sticky-bit
+Description: Set the sticky bit on the directories anyone can write to
+From: Host
+Timeout: 15m
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/sticky-bit.sh

@@ -7,7 +7,7 @@ Ready-made desired states for the Regent engine, usable with
 
 | Pack | Folder | States |
 |---|---|---|
-| ANSSI-BP-028 v2.0 | `security/anssi-bp-028` | `minimal` + `minimal-debian` / `minimal-rhel`; `intermediary`; `intermediary-ipv6-off`; `enhanced` |
+| [ANSSI-BP-028 v2.0](security/anssi-bp-028/README.md) | `security/anssi-bp-028` | levels minimal, intermediary and enhanced, several states each |
 | Linux base | `operations/linux-base` | `sshd`, `sysctl`, `journald` (every family); `time-*`, `auditd-*`, `updates-*` (per family) |
 
 The header of each file says what it covers, what it leaves out and why.
@@ -34,23 +34,24 @@ a state stacked after it. To leave a rule out, exclude it in the assignment
 **reg:** one state at a time:
 
 ```bash
-reg -i inventory.yaml -s security/anssi-bp-028/desired_states/minimal.yaml -m assess
+reg -i inventory.yaml -s security/anssi-bp-028/desired_states/minimal.yaml \
+  -r security/anssi-bp-028/runbooks -m assess
 ```
 
-**regops:** `desired_state_path` in its `[Git]` section names one state
-file.
+`-r` gives the runbooks that fix what an attribute cannot fix alone.
+
+**regops:** in its `[Git]` section, `desired_state_path` names one state file
+and `runbooks_path` the pack's `runbooks` folder.
 
 ## Limits
 
-- **Not yet tested** on each family (Assess, Apply, re-Assess compliant);
-  the ANSSI mapping follows ComplianceAsCode's `controls/anssi.yml`.
-- **ANSSI-BP-028 is covered in part**: a compliant host is compliant with
-  the rules of these states, not with the whole guide. Not automated: file
-  modes and owners, kernel command line, mount options, PAM, and the rules to
-  check by hand.
+- **Not yet tested** on each family (Assess, Apply, re-Assess compliant).
+- **ANSSI-BP-028 is covered in part**: its
+  [README](security/anssi-bp-028/README.md) says, for each recommendation,
+  what is fixed, only checked, or left to a person.
 - **`anssi-bp-028/intermediary` and `linux-base/sshd` refuse root's SSH
   login**: do not apply them where Regent logs in as `root`.
-- **Applied at the next boot or restart:** sysctls (or `sysctl --system`),
-  sshd and journald settings.
+- **Applied at the next boot or restart** in `linux-base`: sysctls (or
+  `sysctl --system`), sshd and journald settings.
 - **openSUSE:** there is no zypper attribute, so only the states that need
   no package apply there.

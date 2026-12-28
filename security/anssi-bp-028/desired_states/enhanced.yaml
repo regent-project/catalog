@@ -1,18 +1,155 @@
-# ANSSI-BP-028 v2.0, level enhanced (stack it on intermediary): R10 (no module loading after boot:
-# load every module the host needs at boot first), R36 (umask 077 for users). Not automated: R1, R7,
-# R29, R37, R38, R45, R64, R71, R73 (see ops/auditd-* for auditd itself).
+# ANSSI-BP-028 v2.0, level enhanced: R1 (processor), R29 (/boot), R36 (umask 077), R38 (sudo kept to a group),
+# R71 (logs), R73 (audit rules). Stack it after the family's state (enhanced-debian / enhanced-rhel), which
+# installs auditd, and after intermediary. Its other parts: enhanced-boot (R7), enhanced-modules-locked (R10).
+# R36: files created through sudo are then private to root; chmod those others must read.
+# R38 is a check: create the group, add the account Regent uses to it first, then chgrp and chmod 4750 sudo.
+# R71: the pack operations/linux-base sets the journal and the clock; where logs are sent is yours to configure.
+# R73: the rules are locked once loaded, so changing them needs a reboot.
 Attributes:
-  - Name: anssi-R10-modules-disabled
+  - Name: anssi-R1-processor
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/62-regent-anssi-enhanced.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.modules_disabled = 1"
-  - Name: anssi-R36-umask
+    Detail: !CommandCheck
+      Cmd: |-
+        case $(uname -m) in
+          x86_64) grep -qw nx /proc/cpuinfo || { echo 'the processor does not show NX: see the firmware settings'; exit 1; } ;;
+          aarch64 | ppc64le | s390x) ;;
+          *) echo 'the system is not 64-bit'; exit 1 ;;
+        esac
+        ! grep -Ewo 'nosmep|nosmap' /proc/cmdline
+  - Name: anssi-R29-boot
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/login.defs
-      State: !Present
-        Create: true
-      Line: !Raw "UMASK 077"
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /boot; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0700)) -eq 0 ] || { echo "$file: mode $3, expected 0700 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/boot'
+        groups: 'root'
+        mode: '0700'
+  - Name: anssi-R36-login-umask
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        awk '{ sub(/=/, " ") } $1 == "UMASK" { n++; if ($2 != "077") bad = 1 } END { exit (n && !bad) ? 0 : 1 }' /etc/login.defs ||
+          { echo 'UMASK is not 077 in /etc/login.defs'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-set-key
+      Inputs:
+        file: '/etc/login.defs'
+        key: 'UMASK'
+        value: '077'
+  - Name: anssi-R36-shell-umask
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        file=/etc/profile.d/regent-anssi-umask.sh
+        [ "$(cat $file 2>/dev/null)" = 'umask 077' ] || { echo "$file is missing or different"; exit 1; }
+        [ $((0$(stat -c %a $file) & 0444)) -eq $((0444)) ] || { echo "$file is not readable by everyone"; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-profile-line
+      Inputs:
+        name: 'regent-anssi-umask'
+        line: 'umask 077'
+  - Name: anssi-R38-sudo-group
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ $((0$(stat -L -c %a "$(command -v sudo)") & 01)) -eq 0 ] || { echo 'everyone can run sudo: keep it to a group (chgrp, chmod 4750)'; exit 1; }
+  - Name: anssi-R71-kept-logs
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -d /var/log/journal ] || systemctl is-active --quiet rsyslog || systemctl is-active --quiet syslog-ng ||
+          { echo 'logs are lost at each boot: no persistent journal, no syslog server'; exit 1; }
+  - Name: anssi-R71-clock
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] || { echo 'the clock is not synchronised'; exit 1; }
+  - Name: anssi-R71-central-logs
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for unit in systemd-journal-upload fluent-bit alloy promtail vector filebeat otelcol otelcol-contrib splunk SplunkForwarder syslog-ng; do
+          if systemctl is-active --quiet "$unit"; then exit 0; fi
+        done
+        cat /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null | grep -Eq '^[^#]*([[:space:]]@@?[[:alnum:][]|omfwd|omrelp)' ||
+          { echo 'no log is sent to another host'; exit 1; }
+  - Name: anssi-R73-rules
+    Become: !Sudo
+    Detail: !Template
+      Destination: /etc/audit/rules.d/60-regent-anssi.rules
+      Template: !InLine |
+        # Regent, ANSSI R73. -i: a call unknown to this processor does not stop the loading.
+        -i
+        -w /etc/sudoers -p wa -k anssi-sudoers
+        -w /etc/sudoers.d/ -p wa -k anssi-sudoers
+        -w /etc/passwd -p wa -k anssi-accounts
+        -w /etc/group -p wa -k anssi-accounts
+        -w /etc/shadow -p wa -k anssi-accounts
+        -w /etc/gshadow -p wa -k anssi-accounts
+        -w /etc/security/opasswd -p wa -k anssi-accounts
+        -w /etc/pam.d/ -p wa -k anssi-accounts
+        -w /var/run/faillock/ -p wa -k anssi-logins
+        -w /var/log/lastlog -p wa -k anssi-logins
+        -w /var/run/utmp -p wa -k anssi-logins
+        -w /var/log/btmp -p wa -k anssi-logins
+        -w /var/log/wtmp -p wa -k anssi-logins
+        -a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k anssi-time
+        -a always,exit -F arch=b32 -S adjtimex,settimeofday,clock_settime -k anssi-time
+        -w /etc/localtime -p wa -k anssi-time
+        -w /etc/selinux/ -p wa -k anssi-mac
+        -w /etc/apparmor/ -p wa -k anssi-mac
+        -w /etc/apparmor.d/ -p wa -k anssi-mac
+        -a always,exit -F arch=b64 -S sethostname,setdomainname -k anssi-network
+        -a always,exit -F arch=b32 -S sethostname,setdomainname -k anssi-network
+        -w /etc/hosts -p wa -k anssi-network
+        -w /etc/issue -p wa -k anssi-network
+        -w /etc/issue.net -p wa -k anssi-network
+        -a always,exit -F arch=b64 -S fchmod,fchmodat,fchown,fchownat -F auid>=1000 -F auid!=unset -k anssi-permissions
+        -a always,exit -F arch=b64 -S chmod,chown,lchown -F auid>=1000 -F auid!=unset -k anssi-permissions
+        -a always,exit -F arch=b64 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr -F auid>=1000 -F auid!=unset -k anssi-permissions
+        -a always,exit -F arch=b64 -S fchmodat2 -F auid>=1000 -F auid!=unset -k anssi-permissions
+        -a always,exit -F arch=b32 -S chmod,chown,lchown,fchmod,fchmodat,fchown,fchownat -F auid>=1000 -F auid!=unset -k anssi-permissions
+        -a always,exit -F arch=b64 -S openat,truncate,ftruncate -F exit=-EACCES -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b64 -S openat,truncate,ftruncate -F exit=-EPERM -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b64 -S creat,open -F exit=-EACCES -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b64 -S creat,open -F exit=-EPERM -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EACCES -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EPERM -F auid>=1000 -F auid!=unset -k anssi-denied
+        -a always,exit -F arch=b64 -S unlinkat,renameat,renameat2 -F auid>=1000 -F auid!=unset -k anssi-deletions
+        -a always,exit -F arch=b64 -S unlink,rename,rmdir -F auid>=1000 -F auid!=unset -k anssi-deletions
+        -a always,exit -F arch=b32 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -k anssi-deletions
+        -a always,exit -F arch=b64 -S mount,umount2 -F auid>=1000 -F auid!=unset -k anssi-mounts
+        -a always,exit -F arch=b32 -S mount,umount2 -F auid>=1000 -F auid!=unset -k anssi-mounts
+        -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k anssi-modules
+        -a always,exit -F arch=b32 -S init_module,finit_module,delete_module -k anssi-modules
+        -a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -F auid!=unset -k anssi-privileged
+        -a always,exit -F arch=b32 -S execve -C uid!=euid -F euid=0 -F auid!=unset -k anssi-privileged
+  - Name: anssi-R73-immutable
+    Become: !Sudo
+    Detail: !Template
+      Destination: /etc/audit/rules.d/99-zz-regent-anssi-lock.rules
+      Template: !InLine |
+        # Regent, ANSSI R73: the rules cannot change until the next boot.
+        -e 2
+  - Name: anssi-R73-rules-loaded
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        loaded=$(auditctl -l) || { echo 'auditctl cannot list the rules'; exit 1; }
+        for key in $(sed -n 's/^-.* -k //p' /etc/audit/rules.d/60-regent-anssi.rules | sort -u); do
+          printf '%s\n' "$loaded" | grep -Eq "(-k |key=)$key( |\$)" || { echo "rules of $key are not loaded"; exit 1; }
+        done
+        auditctl -s | grep -Eq '^enabled 2' || { echo 'the rules are not locked'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-audit-load

@@ -1,0 +1,15 @@
+Name: anssi-profile-line
+Description: Write a one-line file of /etc/profile.d, readable by everyone
+From: Host
+Inputs:
+  name: { Type: String }
+  line: { Type: String }
+Actions:
+  - Name: write the file
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Inline: |
+        file="/etc/profile.d/$REGENT_INPUT_NAME.sh"
+        printf '%s\n' "$REGENT_INPUT_LINE" >"$file"
+        chmod 644 "$file"

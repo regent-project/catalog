@@ -1,0 +1,9 @@
+Name: anssi-local-mail
+Description: Make postfix or exim4 listen on the loopback only
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/local-mail.sh
+      Include: [scripts/set-key.sh]

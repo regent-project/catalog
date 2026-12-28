@@ -1,0 +1,11 @@
+Name: anssi-pam-pwhistory
+Description: Refuse the last two passwords (pam_pwhistory)
+Guide: |
+  Keep a root session open while trying it. The former /etc/pam.d is kept in /var/backups/regent-anssi-pam.d.
+From: Host
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/pam-pwhistory.sh
+      Include: [scripts/set-key.sh]

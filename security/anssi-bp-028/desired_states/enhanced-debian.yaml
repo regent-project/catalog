@@ -1,0 +1,43 @@
+# ANSSI-BP-028 v2.0, level enhanced, Debian family: R37 and R45 (AppArmor), R73 (auditd itself).
+# Profiles left in complain mode are only reported: aa-enforce can break the service they confine.
+Attributes:
+  - Name: anssi-R45-apparmor-package
+    Become: !Sudo
+    Detail: !Apt
+      Package: apparmor
+      State: Present
+  - Name: anssi-R45-apparmor-utils-package
+    Become: !Sudo
+    Detail: !Apt
+      Package: apparmor-utils
+      State: Present
+  - Name: anssi-R45-apparmor-service
+    Become: !Sudo
+    Detail: !Service
+      Name: apparmor
+      State: Started
+      Enabled: true
+  - Name: anssi-R37-access-control
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ] || { echo 'AppArmor is off in the kernel'; exit 1; }
+  - Name: anssi-R45-profiles-enforced
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        profiles=$(cat /sys/kernel/security/apparmor/profiles) || exit 1
+        [ -n "$profiles" ] || { echo 'no AppArmor profile is loaded'; exit 1; }
+        complain=$(printf '%s\n' "$profiles" | sed -n 's/ (complain)$//p' | head -n 5)
+        [ -z "$complain" ] || { echo "profiles in complain mode:" $complain; exit 1; }
+  - Name: anssi-R73-auditd-package
+    Become: !Sudo
+    Detail: !Apt
+      Package: auditd
+      State: Present
+  - Name: anssi-R73-auditd-service
+    Become: !Sudo
+    Detail: !Service
+      Name: auditd
+      State: Started
+      Enabled: true

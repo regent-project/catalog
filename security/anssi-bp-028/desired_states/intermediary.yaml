@@ -1,322 +1,972 @@
-# ANSSI-BP-028 v2.0, level intermediary (stack it on minimal): R8 (vm.mmap_min_addr), R9, R11, R12, R14
-# (sysctls, applied at the next boot or by `sysctl --system`), R32 (10-minute shell timeout), R33 (no root
-# SSH login, drop-in as in ops/sshd), R39 (sudo use_pty, env_reset). Left out on purpose: R39 noexec and
-# requiretty (they break sudo without a terminal, which runners use) and umask=0077 (files created through
-# sudo would be unreadable, e.g. /etc/profile.d). Not automated: R8 kernel command line, R5, R28, R50, R55,
-# R67, R69 and the manual rules. R13 (IPv6 off) is in intermediary-ipv6-off, to stack only where IPv6 is unused.
+# ANSSI-BP-028 v2.0, level intermediary: R8 (vm.mmap_min_addr), R9, R11, R12, R14 (kernel parameters, set now and
+# for the next boots), R32 (10-minute shell timeout), R33 (no root SSH login), R34 and R35 (service accounts), R39
+# and R42 (sudo), R50 (system files), R67 and R69 (remote accounts), R74 and R75 (mail). Stack it after minimal.
+# Its other parts: intermediary-debian / intermediary-rhel (R79), intermediary-boot (R8 kernel arguments),
+# intermediary-installation (R3, R5, R28, R55), intermediary-ipv6-off (R13).
+# Routers and container or VM hosts need net.ipv4.ip_forward = 1, mail servers must leave anssi-R74-local-mail out.
+# Left out of R39 on purpose: noexec and requiretty (they break sudo without a terminal, which Regent uses)
+# and umask=0077 (files created through sudo would be unreadable). R32: systemd-logind's StopIdleSessionSec
+# (it may end the sessions Regent uses).
 Attributes:
   - Name: anssi-R9-kernel.dmesg_restrict
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.dmesg_restrict = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/dmesg_restrict ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/dmesg_restrict)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.dmesg_restrict = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.dmesg_restrict'
+        value: '1'
   - Name: anssi-R9-kernel.kptr_restrict
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.kptr_restrict = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/kptr_restrict ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/kptr_restrict)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'kernel.kptr_restrict = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.kptr_restrict'
+        value: '2'
   - Name: anssi-R9-kernel.pid_max
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.pid_max = 65536"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/pid_max ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/pid_max)
+        [ "$running" = '65536' ] || { echo "running: $running, expected: 65536"; exit 1; }
+        grep -qsxF 'kernel.pid_max = 65536' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.pid_max'
+        value: '65536'
   - Name: anssi-R9-kernel.perf_cpu_time_max_percent
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.perf_cpu_time_max_percent = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/perf_cpu_time_max_percent ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/perf_cpu_time_max_percent)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.perf_cpu_time_max_percent = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.perf_cpu_time_max_percent'
+        value: '1'
   - Name: anssi-R9-kernel.perf_event_max_sample_rate
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.perf_event_max_sample_rate = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/perf_event_max_sample_rate ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/perf_event_max_sample_rate)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.perf_event_max_sample_rate = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.perf_event_max_sample_rate'
+        value: '1'
   - Name: anssi-R9-kernel.perf_event_paranoid
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.perf_event_paranoid = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/perf_event_paranoid ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/perf_event_paranoid)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'kernel.perf_event_paranoid = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.perf_event_paranoid'
+        value: '2'
   - Name: anssi-R9-kernel.randomize_va_space
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.randomize_va_space = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/randomize_va_space ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/randomize_va_space)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'kernel.randomize_va_space = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.randomize_va_space'
+        value: '2'
   - Name: anssi-R9-kernel.sysrq
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.sysrq = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/sysrq ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/sysrq)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'kernel.sysrq = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.sysrq'
+        value: '0'
   - Name: anssi-R9-kernel.unprivileged_bpf_disabled
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.unprivileged_bpf_disabled = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/unprivileged_bpf_disabled ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/unprivileged_bpf_disabled)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.unprivileged_bpf_disabled = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.unprivileged_bpf_disabled'
+        value: '1'
   - Name: anssi-R9-kernel.panic_on_oops
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.panic_on_oops = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/panic_on_oops ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/panic_on_oops)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.panic_on_oops = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.panic_on_oops'
+        value: '1'
   - Name: anssi-R8-vm.mmap_min_addr
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "vm.mmap_min_addr = 65536"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/vm/mmap_min_addr ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/vm/mmap_min_addr)
+        [ "$running" = '65536' ] || { echo "running: $running, expected: 65536"; exit 1; }
+        grep -qsxF 'vm.mmap_min_addr = 65536' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'vm.mmap_min_addr'
+        value: '65536'
   - Name: anssi-R11-kernel.yama.ptrace_scope
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "kernel.yama.ptrace_scope = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/yama/ptrace_scope ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/kernel/yama/ptrace_scope)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'kernel.yama.ptrace_scope = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'kernel.yama.ptrace_scope'
+        value: '1'
   - Name: anssi-R12-net.core.bpf_jit_harden
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.core.bpf_jit_harden = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/core/bpf_jit_harden ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/core/bpf_jit_harden)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'net.core.bpf_jit_harden = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.core.bpf_jit_harden'
+        value: '2'
   - Name: anssi-R12-net.ipv4.ip_forward
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.ip_forward = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/ip_forward ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/ip_forward)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.ip_forward = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.ip_forward'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.accept_local
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.accept_local = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/accept_local ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/accept_local)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.accept_local = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.accept_local'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.accept_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.accept_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.accept_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.default.accept_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.accept_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/accept_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/accept_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.accept_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.accept_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.secure_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.secure_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/secure_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/secure_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.secure_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.secure_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.default.secure_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.secure_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/secure_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/secure_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.secure_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.secure_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.shared_media
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.shared_media = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/shared_media ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/shared_media)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.shared_media = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.shared_media'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.default.shared_media
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.shared_media = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/shared_media ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/shared_media)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.shared_media = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.shared_media'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.accept_source_route
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.accept_source_route = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.accept_source_route'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.default.accept_source_route
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.accept_source_route = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/accept_source_route ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/accept_source_route)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.accept_source_route = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.accept_source_route'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.arp_filter
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.arp_filter = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/arp_filter ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/arp_filter)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.arp_filter = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.arp_filter'
+        value: '1'
   - Name: anssi-R12-net.ipv4.conf.all.arp_ignore
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.arp_ignore = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/arp_ignore ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/arp_ignore)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.arp_ignore = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.arp_ignore'
+        value: '2'
   - Name: anssi-R12-net.ipv4.conf.all.route_localnet
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.route_localnet = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/route_localnet ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/route_localnet)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.route_localnet = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.route_localnet'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.all.drop_gratuitous_arp
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.drop_gratuitous_arp = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/drop_gratuitous_arp ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/drop_gratuitous_arp)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.drop_gratuitous_arp = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.drop_gratuitous_arp'
+        value: '1'
   - Name: anssi-R12-net.ipv4.conf.all.rp_filter
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.rp_filter = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/rp_filter ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/rp_filter)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.rp_filter = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.rp_filter'
+        value: '1'
   - Name: anssi-R12-net.ipv4.conf.default.rp_filter
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.rp_filter = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/rp_filter ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/rp_filter)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.rp_filter = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.rp_filter'
+        value: '1'
   - Name: anssi-R12-net.ipv4.conf.all.send_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.all.send_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/all/send_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/all/send_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.all.send_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.all.send_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.conf.default.send_redirects
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.conf.default.send_redirects = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/conf/default/send_redirects ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/conf/default/send_redirects)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'net.ipv4.conf.default.send_redirects = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.conf.default.send_redirects'
+        value: '0'
   - Name: anssi-R12-net.ipv4.icmp_ignore_bogus_error_responses
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.icmp_ignore_bogus_error_responses = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/icmp_ignore_bogus_error_responses ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/icmp_ignore_bogus_error_responses)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.icmp_ignore_bogus_error_responses = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.icmp_ignore_bogus_error_responses'
+        value: '1'
   - Name: anssi-R12-net.ipv4.ip_local_port_range
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.ip_local_port_range = 32768 65535"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/ip_local_port_range ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/ip_local_port_range)
+        [ "$running" = '32768 65535' ] || { echo "running: $running, expected: 32768 65535"; exit 1; }
+        grep -qsxF 'net.ipv4.ip_local_port_range = 32768 65535' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.ip_local_port_range'
+        value: '32768 65535'
   - Name: anssi-R12-net.ipv4.tcp_rfc1337
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.tcp_rfc1337 = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/tcp_rfc1337 ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/tcp_rfc1337)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.tcp_rfc1337 = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.tcp_rfc1337'
+        value: '1'
   - Name: anssi-R12-net.ipv4.tcp_syncookies
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "net.ipv4.tcp_syncookies = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/net/ipv4/tcp_syncookies ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/net/ipv4/tcp_syncookies)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'net.ipv4.tcp_syncookies = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'net.ipv4.tcp_syncookies'
+        value: '1'
   - Name: anssi-R14-fs.suid_dumpable
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "fs.suid_dumpable = 0"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/suid_dumpable ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/suid_dumpable)
+        [ "$running" = '0' ] || { echo "running: $running, expected: 0"; exit 1; }
+        grep -qsxF 'fs.suid_dumpable = 0' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'fs.suid_dumpable'
+        value: '0'
   - Name: anssi-R14-fs.protected_fifos
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "fs.protected_fifos = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_fifos ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_fifos)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'fs.protected_fifos = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'fs.protected_fifos'
+        value: '2'
   - Name: anssi-R14-fs.protected_regular
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "fs.protected_regular = 2"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_regular ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_regular)
+        [ "$running" = '2' ] || { echo "running: $running, expected: 2"; exit 1; }
+        grep -qsxF 'fs.protected_regular = 2' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'fs.protected_regular'
+        value: '2'
   - Name: anssi-R14-fs.protected_symlinks
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "fs.protected_symlinks = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_symlinks ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_symlinks)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'fs.protected_symlinks = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'fs.protected_symlinks'
+        value: '1'
   - Name: anssi-R14-fs.protected_hardlinks
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/sysctl.d/60-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "fs.protected_hardlinks = 1"
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/fs/protected_hardlinks ] || { echo 'not in this kernel'; exit 0; }
+        running=$(tr '\t' ' ' </proc/sys/fs/protected_hardlinks)
+        [ "$running" = '1' ] || { echo "running: $running, expected: 1"; exit 1; }
+        grep -qsxF 'fs.protected_hardlinks = 1' /etc/sysctl.d/99-zz-regent-anssi.conf || { echo 'not set for the next boots'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sysctl
+      Inputs:
+        key: 'fs.protected_hardlinks'
+        value: '1'
+  - Name: anssi-R11-yama
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        [ -e /proc/sys/kernel/yama/ptrace_scope ] || { echo 'the kernel has no Yama module'; exit 1; }
   - Name: anssi-R32-tmout
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/profile.d/regent-anssi-tmout.sh
-      State: !Present
-        Create: true
-      Line: !Raw "TMOUT=600"
-  - Name: anssi-R32-tmout-readonly
-    Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/profile.d/regent-anssi-tmout.sh
-      State: !Present
-        Create: true
-      Line: !Raw "readonly TMOUT"
+    Detail: !CommandCheck
+      Cmd: |-
+        file=/etc/profile.d/regent-anssi-tmout.sh
+        [ "$(cat $file 2>/dev/null)" = 'case $- in *i*) [ "$TMOUT" = 600 ] || readonly TMOUT=600 ;; esac' ] || { echo "$file is missing or different"; exit 1; }
+        [ $((0$(stat -c %a $file) & 0444)) -eq $((0444)) ] || { echo "$file is not readable by everyone"; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-profile-line
+      Inputs:
+        name: 'regent-anssi-tmout'
+        line: 'case $- in *i*) [ "$TMOUT" = 600 ] || readonly TMOUT=600 ;; esac'
   - Name: anssi-R33-permit-root-login
     Become: !Sudo
-    Detail: !LineInFile
-      FilePath: /etc/ssh/sshd_config.d/10-regent-anssi.conf
-      State: !Present
-        Create: true
-      Line: !Raw "PermitRootLogin no"
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v sshd >/dev/null || { echo 'no SSH server'; exit 0; }
+        settings=$(sshd -T 2>&1) || { echo "sshd -T: $settings"; exit 1; }
+        printf '%s\n' "$settings" | grep -qix 'permitrootlogin no' || { printf '%s\n' "$settings" | grep -i '^permitrootlogin'; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-sshd-setting
+      Inputs:
+        key: 'PermitRootLogin'
+        value: 'no'
+  - Name: anssi-R34-service-accounts
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        usable=$(awk -F: 'NR == FNR { if ($3 > 0 && $3 < 1000) system_account[$1] = 1; next } ($1 in system_account) && $2 ~ /^\$/ { print $1 }' /etc/passwd /etc/shadow)
+        [ -z "$usable" ] || { echo "service accounts with a password:" $usable; exit 1; }
+  - Name: anssi-R35-unique-uids
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        shared=$(cut -d: -f3 /etc/passwd | sort | uniq -d)
+        [ -z "$shared" ] || { echo "uids shared by several accounts:" $shared; exit 1; }
   - Name: anssi-R39-sudo-use-pty
     Become: !Sudo
     Detail: !LineInFile
       FilePath: /etc/sudoers.d/regent-anssi
       State: !Present
         Create: true
-      Line: !Raw "Defaults use_pty"
+      Line: !Raw 'Defaults use_pty'
   - Name: anssi-R39-sudo-env-reset
     Become: !Sudo
     Detail: !LineInFile
       FilePath: /etc/sudoers.d/regent-anssi
       State: !Present
         Create: true
-      Line: !Raw "Defaults env_reset"
+      Line: !Raw 'Defaults env_reset'
+  - Name: anssi-R39-sudo-ignore-dot
+    Become: !Sudo
+    Detail: !LineInFile
+      FilePath: /etc/sudoers.d/regent-anssi
+      State: !Present
+        Create: true
+      Line: !Raw 'Defaults ignore_dot'
+  - Name: anssi-R39-not-undone
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        ! grep -EHs '^[[:space:]]*Defaults.*!(use_pty|env_reset|ignore_dot)' /etc/sudoers /etc/sudoers.d/*
+  - Name: anssi-R42-no-negation
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        ! cat /etc/sudoers /etc/sudoers.d/* 2>/dev/null | grep -Ev '^[[:space:]]*(#|Defaults)' | grep -E '=.*!'
+  - Name: anssi-R50-passwd
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/passwd; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0644)) -eq 0 ] || { echo "$file: mode $3, expected 0644 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/passwd'
+        groups: 'root'
+        mode: '0644'
+  - Name: anssi-R50-group
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/group; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0644)) -eq 0 ] || { echo "$file: mode $3, expected 0644 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/group'
+        groups: 'root'
+        mode: '0644'
+  - Name: anssi-R50-shadow
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/shadow; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root|root:shadow) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0640)) -eq 0 ] || { echo "$file: mode $3, expected 0640 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/shadow'
+        groups: 'root shadow'
+        mode: '0640'
+  - Name: anssi-R50-gshadow
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/gshadow; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root|root:shadow) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0640)) -eq 0 ] || { echo "$file: mode $3, expected 0640 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/gshadow'
+        groups: 'root shadow'
+        mode: '0640'
+  - Name: anssi-R50-shells
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/shells; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0644)) -eq 0 ] || { echo "$file: mode $3, expected 0644 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/shells'
+        groups: 'root'
+        mode: '0644'
+  - Name: anssi-R50-sshd-config
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/ssh/sshd_config; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0600)) -eq 0 ] || { echo "$file: mode $3, expected 0600 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/ssh/sshd_config'
+        groups: 'root'
+        mode: '0600'
+  - Name: anssi-R50-ssh-host-keys
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/ssh/ssh_host_*_key; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root|root:ssh_keys) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0640)) -eq 0 ] || { echo "$file: mode $3, expected 0640 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/ssh/ssh_host_*_key'
+        groups: 'root ssh_keys'
+        mode: '0640'
+  - Name: anssi-R50-ssh-host-public-keys
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/ssh/ssh_host_*_key.pub; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0644)) -eq 0 ] || { echo "$file: mode $3, expected 0644 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/ssh/ssh_host_*_key.pub'
+        groups: 'root'
+        mode: '0644'
+  - Name: anssi-R50-sudoers
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/sudoers; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0440)) -eq 0 ] || { echo "$file: mode $3, expected 0440 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/sudoers'
+        groups: 'root'
+        mode: '0440'
+  - Name: anssi-R50-sudoers-d
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/sudoers.d; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0750)) -eq 0 ] || { echo "$file: mode $3, expected 0750 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/sudoers.d'
+        groups: 'root'
+        mode: '0750'
+  - Name: anssi-R50-sysctl-d
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/sysctl.d; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0755)) -eq 0 ] || { echo "$file: mode $3, expected 0755 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/sysctl.d'
+        groups: 'root'
+        mode: '0755'
+  - Name: anssi-R50-crypttab
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/crypttab; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0600)) -eq 0 ] || { echo "$file: mode $3, expected 0600 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/crypttab'
+        groups: 'root'
+        mode: '0600'
+  - Name: anssi-R50-chrony-keys
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/chrony.keys /etc/chrony/chrony.keys; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root|root:chrony|root:_chrony) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0640)) -eq 0 ] || { echo "$file: mode $3, expected 0640 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/chrony.keys /etc/chrony/chrony.keys'
+        groups: 'root chrony _chrony'
+        mode: '0640'
+  - Name: anssi-R50-firewall
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/iptables /etc/nftables; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0700)) -eq 0 ] || { echo "$file: mode $3, expected 0700 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/iptables /etc/nftables'
+        groups: 'root'
+        mode: '0700'
+  - Name: anssi-R50-ipsec
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/ipsec.d /etc/ipsec.secrets; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0700)) -eq 0 ] || { echo "$file: mode $3, expected 0700 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/ipsec.d /etc/ipsec.secrets'
+        groups: 'root'
+        mode: '0700'
+  - Name: anssi-R50-ipsec-conf
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/ipsec.conf; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0644)) -eq 0 ] || { echo "$file: mode $3, expected 0644 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/ipsec.conf'
+        groups: 'root'
+        mode: '0644'
+  - Name: anssi-R50-selinux
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        for file in /etc/selinux; do
+          [ -e "$file" ] || continue
+          set -- $(stat -L -c '%U %G %a' "$file")
+          case $1:$2 in
+            root:root) ;;
+            *) echo "$file belongs to $1:$2"; exit 1 ;;
+          esac
+          [ $((0$3 & ~0755)) -eq 0 ] || { echo "$file: mode $3, expected 0755 at most"; exit 1; }
+        done
+    Remediate: !Runbook
+      Name: anssi-file-permissions
+      Inputs:
+        path: '/etc/selinux'
+        groups: 'root'
+        mode: '0755'
+  - Name: anssi-R50-commands
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        found=$(find -H /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin -maxdepth 1 ! -type l \( -uid +999 -o -perm /022 \) 2>/dev/null | head -n 5)
+        [ -z "$found" ] || { echo "commands that others than root can change:" $found; exit 1; }
+  - Name: anssi-R50-home-directories
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        wrong=$(awk -F: '$3 >= 1000 && $3 < 65534 && $6 != "/" { print $1, $6 }' /etc/passwd | while read -r user home; do
+          [ -d "$home" ] || continue
+          [ "$(stat -L -c %U "$home")" = "$user" ] || echo "$home (not owned by $user)"
+          [ $((0$(stat -L -c %a "$home") & 027)) -eq 0 ] || echo "$home (open to others)"
+          find "$home" -maxdepth 1 -type f -name '.*' -perm /022
+        done | head -n 5)
+        [ -z "$wrong" ] || { echo "home directories to review:" $wrong; exit 1; }
+  - Name: anssi-R67-ldap-tls
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        files=$(ls /etc/sssd/sssd.conf /etc/sssd/conf.d/*.conf 2>/dev/null)
+        [ -n "$files" ] || { echo 'no sssd'; exit 0; }
+        grep -Eq '^[[:space:]]*(id|auth)_provider[[:space:]]*=[[:space:]]*ldap' $files || { echo 'no LDAP domain'; exit 0; }
+        ! grep -EH '^[[:space:]]*ldap_tls_reqcert[[:space:]]*=[[:space:]]*(never|allow|try)' $files || exit 1
+        grep -Eiq '^[[:space:]]*ldap_id_use_start_tls[[:space:]]*=[[:space:]]*true' $files && exit 0
+        ! grep -EH '^[[:space:]]*ldap_uri.*ldap://' $files
+  - Name: anssi-R69-no-nis
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        ! grep -E '^[^#]*[[:space:]:](nis|nisplus|hesiod)([[:space:]]|$)' /etc/nsswitch.conf
+  - Name: anssi-R74-local-mail
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        listening=$(ss -H -ltn 'sport = :25') || { echo 'ss cannot list the open ports'; exit 1; }
+        open=$(printf '%s\n' "$listening" | awk 'NF && $4 !~ /^(127\.|\[::1\])/ { print $4 }')
+        [ -z "$open" ] || { echo "mail listens on:" $open; exit 1; }
+    Remediate: !Runbook
+      Name: anssi-local-mail
+  - Name: anssi-R75-root-alias
+    Become: !Sudo
+    Detail: !CommandCheck
+      Cmd: |-
+        command -v postfix >/dev/null || command -v exim4 >/dev/null || command -v sendmail >/dev/null || { echo 'no mail server'; exit 0; }
+        grep -Eiqs '^root:[[:space:]]*[^[:space:]]' /etc/aliases || { echo "nobody receives root's mail: no alias in /etc/aliases"; exit 1; }

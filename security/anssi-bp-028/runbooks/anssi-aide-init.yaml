@@ -1,0 +1,11 @@
+Name: anssi-aide-init
+Description: Create the first AIDE database
+Guide: |
+  The host as it is now becomes the reference: run it on a host known to be sound.
+From: Host
+Timeout: 1h
+Actions:
+  - Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/aide-init.sh

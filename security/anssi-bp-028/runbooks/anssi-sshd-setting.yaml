@@ -1,0 +1,16 @@
+Name: anssi-sshd-setting
+Description: Set an sshd option before every other file, check the result, reload sshd
+Guide: |
+  Sessions already open are kept. A configuration sshd refuses is put back.
+From: Host
+Inputs:
+  key: { Type: String }
+  value: { Type: String }
+Actions:
+  - Name: set and reload
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/sshd-setting.sh
+      Include: [scripts/set-key.sh]
+      Args: ['{{ inputs.key }}', '{{ inputs.value }}']

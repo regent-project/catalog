@@ -1,0 +1,15 @@
+Name: anssi-set-key
+Description: Set a key once in a configuration file (login.defs, pwquality.conf, faillock.conf…)
+From: Host
+Inputs:
+  file: { Type: String }
+  key: { Type: String }
+  value: { Type: String }
+  separator: { Type: String, Default: ' ' }
+Actions:
+  - Name: set the key
+    Become: !Sudo
+    Detail: !Script
+      Interpreter: Sh
+      Entrypoint: scripts/set-key.sh
+      Args: ['{{ inputs.file }}', '{{ inputs.key }}', '{{ inputs.value }}', '{{ inputs.separator }}']

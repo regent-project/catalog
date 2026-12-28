@@ -1,0 +1,103 @@
+Name: anssi-review
+Description: List what a person must judge for the recommendations no check can settle (changes nothing)
+Guide: |
+  Run it on its own, read each part, and note your decisions where your audit evidence lives.
+From: Host
+Timeout: 30m
+Actions:
+  - Name: 'R2: Hardware configuration'
+    ContinueOnError: true
+    Guide: >-
+      Compare the firmware settings with ANSSI DAT-24: administrator password, boot order, unused devices, NX, IOMMU.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R2], StopOnError: false }
+  - Name: 'R30: Unused user accounts'
+    ContinueOnError: true
+    Guide: >-
+      Delete the accounts nobody uses any more.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R30], StopOnError: false }
+  - Name: 'R35: One account per service'
+    ContinueOnError: true
+    Guide: >-
+      Each service runs under its own account: look for accounts shared by unrelated services, and for `nobody`.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R35], StopOnError: false }
+  - Name: 'R40: Target users of sudo rules'
+    ContinueOnError: true
+    Guide: >-
+      Prefer a target user other than root. The account Regent uses needs root.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R40], StopOnError: false }
+  - Name: 'R41: EXEC in sudo rules'
+    ContinueOnError: true
+    Guide: >-
+      Commands allowed to start others (EXEC) are listed one by one, and few.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R41], StopOnError: false }
+  - Name: 'R43: Arguments in sudo rules'
+    ContinueOnError: true
+    Guide: >-
+      Commands are given with their arguments, without wildcards.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R43], StopOnError: false }
+  - Name: 'R44: Editing files with sudo'
+    ContinueOnError: true
+    Guide: >-
+      Files are edited with `sudoedit`; no editor in the rules.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R44], StopOnError: false }
+  - Name: 'R51: Secrets set at installation'
+    ContinueOnError: true
+    Guide: >-
+      No secret comes from the image or the installer: host keys, certificates, default passwords.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R51], StopOnError: false }
+  - Name: 'R52: Sockets and named pipes'
+    ContinueOnError: true
+    Guide: >-
+      Those open to everyone are meant to be; the others sit in a restricted directory.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R52], StopOnError: false }
+  - Name: 'R57: Executables setuid or setgid root'
+    ContinueOnError: true
+    Guide: >-
+      As few as possible: remove the bit from those only administrators use.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R57], StopOnError: false }
+  - Name: 'R58: Installed packages'
+    ContinueOnError: true
+    Guide: >-
+      Remove what the host does not need.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R58], StopOnError: false }
+  - Name: 'R63: Enabled services (R62) and their configuration (R63)'
+    ContinueOnError: true
+    Guide: >-
+      Disable the services nobody needs, and the unused features of the others.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R63], StopOnError: false }
+  - Name: 'R64: Privileges of services (R64) and their isolation (R65)'
+    ContinueOnError: true
+    Guide: >-
+      The lower the exposure, the better: `ProtectSystem=`, `PrivateTmp=`, `NoNewPrivileges=`, `UMask=0027`…
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R64], StopOnError: false }
+  - Name: 'R70: Directory accounts'
+    ContinueOnError: true
+    Guide: >-
+      The account that reads the directory is not one of its administrators.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R70], StopOnError: false }
+  - Name: 'R72: Logs of services'
+    ContinueOnError: true
+    Guide: >-
+      Each service has its own log, which it cannot rewrite.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R72], StopOnError: false }
+  - Name: 'R80: Network services: what listens and where (R80), isolation (R78)'
+    ContinueOnError: true
+    Guide: >-
+      Each service listens only on the interfaces it needs; exposed services are isolated from each other.
+    Become: !Sudo
+    Detail: !Script { Interpreter: Sh, Entrypoint: scripts/review.sh, Args: [R80], StopOnError: false }
