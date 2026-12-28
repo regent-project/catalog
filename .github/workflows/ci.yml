@@ -1,0 +1,28 @@
+# Every push and pull request: each desired state is valid for the released
+# reg, and its attributes are named without duplicates.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    env:
+      REG_VERSION: 0.16.0
+      REG_SHA256: 7ea99caf680cc7a147bd55647d424755f6cd1f2e809e1641ad6cb6bdc20a9d93
+    steps:
+      - uses: actions/checkout@v4
+      - name: get reg
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/reg.deb" \
+            "https://github.com/regent-project/reg/releases/download/v${REG_VERSION}/reg_${REG_VERSION}-1_amd64.deb"
+          echo "$REG_SHA256  $RUNNER_TEMP/reg.deb" | sha256sum --check
+          dpkg-deb -x "$RUNNER_TEMP/reg.deb" "$RUNNER_TEMP/reg"
+          echo "$RUNNER_TEMP/reg/usr/bin" >> "$GITHUB_PATH"
+      - run: .github/scripts/check.sh
