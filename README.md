@@ -180,8 +180,9 @@ and `runbooks_path` the pack's `runbooks` folder.
 
 ## Limits
 
-- **Not yet tested on real distributions** (Assess, Apply, re-Assess
-  compliant): try them on a test machine first.
+- **Tested in containers only** (Debian, Ubuntu, Rocky, Fedora, Amazon
+  Linux, openSUSE), not the rules about the kernel, the boot, auditd,
+  AppArmor and SELinux: try them on a test machine first.
 - **No firewall state.**
 - **ANSSI-BP-028 is covered in part**: its
   [README](security/anssi-bp-028/README.md) says, for each recommendation,
@@ -189,7 +190,10 @@ and `runbooks_path` the pack's `runbooks` folder.
 - **`anssi-bp-028/intermediary` and `linux-base/sshd-no-root-login` refuse
   root's SSH login**: do not apply them where Regent logs in as `root`.
 - **SSH states** need OpenSSH 8.2 or later (not RHEL 8).
-- **Fedora:** `updates-rhel` needs another timer name (see its header), and
-  Fluent Bit has no package there.
+- **Fedora:** `updates-rhel` and `anssi-bp-028/minimal-rhel` need another
+  timer name (see the header of `updates-rhel`), and Fluent Bit has no
+  package there.
+- **Amazon Linux 2023** has no Podman package.
+- **Alloy on Rocky 10:** 1.23.0 crashes with `alloy-journal`.
 - **openSUSE:** there is no zypper attribute, so only the states that need
   no package apply there.

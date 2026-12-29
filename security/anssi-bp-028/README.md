@@ -36,7 +36,9 @@ reg -i inventory.yaml -s desired_states/minimal-debian.yaml -r runbooks -m asses
   in with another account, with `sudo`.
 - **PAM changes** (`minimal-debian`, `minimal-rhel`): password strength,
   lockout after 3 failures for 15 minutes (root too), history. The former
-  `/etc/pam.d` is kept in `/var/backups/regent-anssi-pam.d`.
+  `/etc/pam.d` is kept in `/var/backups/regent-anssi-pam.d`. `minimal-rhel`
+  needs `authselect` with a profile chosen: minimal images (Rocky 9, Amazon
+  Linux 2023) come without it.
 - **Leave out what the host is for** (`Exclude:` in a regency assignment):
   `anssi-R12-net.ipv4.ip_forward` on routers and container or VM hosts,
   `anssi-R74-local-mail` on mail servers, `anssi-R62-remove-…` for a service

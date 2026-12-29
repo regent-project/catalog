@@ -26,6 +26,6 @@ Account:
 PROFILE
   DEBIAN_FRONTEND=noninteractive pam-auth-update --enable regent-anssi-faillock regent-anssi-faillock-notify
 else
-  echo 'neither authselect nor pam-auth-update on this host' >&2
+  echo 'neither authselect nor pam-auth-update on this host: on the RHEL family, install authselect and choose a profile (authselect select)' >&2
   exit 1
 fi
